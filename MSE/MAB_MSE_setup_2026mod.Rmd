@@ -297,7 +297,7 @@ MAB.data |>
 
 Now fit simple models to the datasets to estimate reference points. Alternatively, reference points could be scaled from the assessments to the scale in this model.
 
-A surplus production model function from the NEFMC pMSE found in lines 589-677 here https://github.com/lkerr/groundfish-MSE/blob/JJ-EBFM/functions/hydra/mp_functions.R The original code is in the first code block, not executed, and the modified code is in the second code block.
+A surplus production model function from the NEFMC pMSE found in lines 589-677 here https://github.com/lkerr/groundfish-MSE/blob/JJ-EBFM/functions/hydra/mp_functions.R The original code is in the first code block, not executed, and the modified code is in the second code block (NOT YET DONE).
 
 ```{r, eval=FALSE}
 #### fit surplus production models for the stock complex assessments
@@ -484,7 +484,7 @@ do_prodmodel_assess <- function(input_dat,
 }
 ```
 
-## NO CODE CHANGES BELOW HERE SO NOT DOING ALL SPECIES YET BUT IS USING NEW MODEL
+**Still using code below for demo assessment**
 
 In this example we use Gavin's code from his 2022 CINAR course directly from [my-first-mse](https://github.com/gavinfay/cinar-mse/blob/main/materials/exercises/day-01/my-first-mse.Rmd))
 
@@ -577,142 +577,79 @@ assess <- function(catch,index,calc.vcov=FALSE,pars.init) {
 
 Try fitting to each species separately first, adjusting Gavin's code:
 
-Make separate data objects for each species
 
 ```{r}
-harvest.MABsf <- MAB.data %>%
-  filter(Species=="SummerFlounder") %>%
-  select(TotCatch) %>%
-  unlist() %>%
-  unname()
 
-index.MABsf <- MAB.data %>%
-  filter(Species=="SummerFlounder") %>%
-  select(ObsBio) %>%
-  unlist() %>%
-  unname()
+# function to do all these steps
 
-harvest.MABscup <- MAB.data %>%
-  filter(Species=="Scup") %>%
-  select(TotCatch) %>%
-  unlist() %>%
-  unname()
-
-index.MABscup <- MAB.data %>%
-  filter(Species=="Scup") %>%
-  select(ObsBio) %>%
-  unlist() %>%
-  unname()
-
-harvest.MABbutter <- MAB.data %>%
-  filter(Species=="Butterfish") %>%
-  select(TotCatch) %>%
-  unlist() %>%
-  unname()
-
-index.MABbutter <- MAB.data %>%
-  filter(Species=="Butterfish") %>%
-  select(ObsBio) %>%
-  unlist() %>%
-  unname()  
-
-harvest.MABillex <- MAB.data %>%
-  filter(Species=="Illex") %>%
-  select(TotCatch) %>%
-  unlist() %>%
-  unname()
-
-index.MABillex <- MAB.data %>%
-  filter(Species=="Illex") %>%
-  select(ObsBio) %>%
-  unlist() %>%
-  unname()  
-
+setuprunassess <- function(spp, dat=NULL, initpars = NULL) {
   
-```
+  if(is.null(dat)){
+    dat <- MAB.data
+  }
+  
+  harvest <- dat |>
+    dplyr::filter(Species == spp) |>
+    dplyr::select(TotCatch) |>
+    unlist() |>
+    unname()
+  
+  index <- dat |>
+    dplyr::filter(Species == spp) |>
+    dplyr::select(ObsBio) |>
+    unlist() |>
+    unname()
+  
+  maxsvB <- max(index)
+  
+  if(is.null(initpars)){
+    # use max survey B as the initial value for K
+    initpars <- c(log(maxsvB), log(0.2), log(0.3))
+  }
+  
+  mod <- try(assess(harvest,index,calc.vcov=TRUE,initpars))
+  
+  mod$Species <- spp
+  
+  return(mod)
+}
 
-First define initial parameter vector for each species: log(K), log(r), log(sigma)  
+# remove goosefish
+mafmc <- mafmc[!grepl(paste0("Goosefish", collapse = "|"), mafmc)]
 
-```{r}
-# use max survey B as the initial value for K
-maxsvB.MABsf <- max(index.MABsf)
-ini.parms.MABsf <- c(log(maxsvB.MABsf), log(0.2), log(0.3))
+mods <- purrr::map(mafmc, setuprunassess)
 
-maxsvB.MABscup <- max(index.MABscup)
-ini.parms.MABscup <- c(log(maxsvB.MABscup), log(0.3), log(0.3))
+fitBs <- purrr::map_dfr(mods,
+                        ~ .x[c("Species", "biomass")])
 
-maxsvB.MABbutter <- max(index.MABbutter)
-ini.parms.MABbutter <- c(log(maxsvB.MABbutter), log(0.3), log(0.3))
-
-maxsvB.MABillex <- max(index.MABillex)
-ini.parms.MABillex <- c(log(maxsvB.MABillex), log(0.3), log(0.3))
+fitBs$Year <- rep(c(1983:2023), length(mafmc))
 
 
-```
+estpars <- purrr::map_dfr(mods,
+                        ~ .x[c("Species", "convergence", "pars")])
 
-SS model fit plots: fitted line in gray
+estpars$Par <-  rep(c("logK", "logr", "logsigma"), length(mafmc))
 
-Fit the logistic model to data (MABsf):  
-```{r}
-MABsf <- assess(harvest.MABsf,index.MABsf,calc.vcov=TRUE,ini.parms.MABsf)
-MABsf
-```
+estpars <- estpars |>
+  dplyr::mutate(exppar = exp(pars)) 
 
-Fit the logistic model to data (MABscup):  
-```{r}
-MABscup <- assess(harvest.MABscup,index.MABscup,calc.vcov=TRUE,ini.parms.MABscup)
-MABscup
-```
-
-Fit the logistic model to data (MABbutter):  
-```{r}
-MABbutter <- assess(harvest.MABbutter,index.MABbutter,calc.vcov=TRUE,ini.parms.MABbutter)
-MABbutter
-```
-
-Fit the logistic model to data (MABillex):  
-```{r}
-MABillex <- assess(harvest.MABillex,index.MABillex,calc.vcov=TRUE,ini.parms.MABillex)
-MABillex
 ```
 
 The models have difficulty fitting the time series without high contrast, as might be expected. 
 
-Summer flounder is ok, scup intermediate, and butterfish and illex are worst.
+Summer flounder and bluefish are converged, others are not.
 
 We'll proceed with this example simply to demonstrate the closed loop with the MAFMC risk policy and ABC HCR in place but for real analyses scaling the assessment reference points into Rpath scale would be best.
 
-
 MAB SS model fit plots: fitted line in gray
 ```{r}
-
-#model may not be using the last data year? misaligned. a hack here to fix
-
-fit.sf <- data.frame(value= MABsf$biomass,
-                      Year=c(1983:2023),
-                      Species="SummerFlounder")
-
-fit.scup <- data.frame(value= MABscup$biomass,
-                       Year=c(1983:2023),
-                       Species="Scup")
-
-fit.butter <- data.frame(value= MABbutter$biomass,
-                       Year=c(1983:2023),
-                       Species="Butterfish")
-
-fit.illex <- data.frame(value= MABillex$biomass,
-                       Year=c(1983:2023),
-                       Species="Illex")
-
-
-fits <- bind_rows(fit.sf, fit.scup, fit.butter, fit.illex)
 
 
 MAB.data %>%
   ggplot()+
   geom_point(aes(x=Year, y=ObsBio)) +
   geom_line(aes(x=Year, y=TotCatch)) +
-  geom_line(data=fits, aes(x=Year, y=value), lwd=1.3, col=gray(0.5)) +
+  geom_line(data=fitBs, aes(x=Year, y=biomass), lwd=1.3, col=gray(0.5)) +
   theme_bw() +
   facet_wrap(~Species, scales = "free")
 
@@ -720,26 +657,6 @@ MAB.data %>%
 
 Single species reference points for HCRs
 Pars from SS models above
-```{r}
-pars.sf <- data.frame(value= MABsf$pars,
-                       Par=c("logK", "logr", "logsigma"),
-                       Species="SummerFlounder")
-
-pars.scup <- data.frame(value= MABscup$pars,
-                           Par=c("logK", "logr", "logsigma"), 
-                           Species="Scup")
-
-pars.butter <- data.frame(value= MABbutter$pars,
-                           Par=c("logK", "logr", "logsigma"),
-                           Species="Butterfish")
-
-pars.illex <- data.frame(value= MABillex$pars,
-                           Par=c("logK", "logr", "logsigma"),
-                           Species="Illex")
-
-pars <- bind_rows(pars.sf, pars.scup, pars.butter, pars.illex) %>%
-  mutate(exppar = exp(value)) 
-```
 
 Reference points from single species models above for each species.
 
@@ -747,12 +664,12 @@ These are going into Rpath so ok to leave on this scale.
 
 ```{r}
 
-SS.BMSY <- pars %>%
+SS.BMSY <- estpars %>%
   filter(Par=="logK") %>%
   mutate(BMSY=exppar/2) %>%
   select(Species, BMSY)
 
-SS.Fmsy <- pars %>%
+SS.Fmsy <- estpars %>%
   filter(Par == 'logr') %>%
   mutate(Fmsy= exppar/2) %>% 
   select(Species, Fmsy)
@@ -832,11 +749,23 @@ Translating this into a control rule for Rpath requires some assumptions about O
 *  Scup OFL CV 100%
 *  Butterfish OFL CV 150%
 *  Illex does not have full assessment or an OFL CV but if it did it might be 150%
+*  Loligo now has an OFL CV! 150%
+*  Bluefish OFL CV 100%
+*  Black Sea Bass OFL CV 100%
+*  Atlantic mackerel OFL CV 100%
+*  Spiny dogfish OFL CV 150%
+*  SurfClam OFL CV 100%
+*  Ocean quahog OFL CV 100%
+
 
 ```{r, warning=FALSE}
 
-SS.OFLCV <- data.frame(Species = c("SummerFlounder", "Scup", "Butterfish", "Illex"),
-                       OFLCV = c(0.60, 1.00, 1.50, 1.50))
+SS.OFLCV <- data.frame(Species = c("SummerFlounder", "Scup", "Butterfish", "Illex", "Loligo",
+                                   "Bluefish", "BlackSeaBass", "AtlMackerel", "SpinyDogfish",
+                                   "SurfClam", "OceanQuahog"),
+                       OFLCV = c(0.60, 1.00, 1.50, 1.50, 1.50,
+                                 1.00, 1.00, 1.00, 1.50, 
+                                 1.00, 1.00))
   
 control.pars <- list()
 
@@ -897,7 +826,7 @@ control.pars$B4 <- 0.5*SS.BMSY$BMSY # not used in HCR but in status determinatio
   }
 ```
 
-HCR Shape: ABC (solid), OFL (dotted) for different levels of Rpath biomass, summer flounder black, scup red, butter green, illex blue
+HCR Shape: ABC (solid), OFL (dotted) for different levels of Rpath biomass, summer flounder black, scup red, butter green, illex blue (not plotting for all)
 
 ```{r, warning=FALSE}
 
@@ -928,7 +857,11 @@ We assume perfect implementation of the strategy - in that the realized catch is
 ```{r}
 #Cheating a little bit here
 frates <- Rpath::frate.table(MAB.scene)
-qtable <- frates[Group %in% c('SummerFlounder', 'Butterfish', 'Scup', "Illex"), list(Group, `Fixed Gear`, `LG Mesh`,  `SM Mesh`, Recreational)]
+qtable <- frates[Group %in% c('SummerFlounder', 'Butterfish', 'Scup', "Illex", "Loligo",
+                                   "Bluefish", "BlackSeaBass", "AtlMackerel", "SpinyDogfish",
+                                   "SurfClam", "OceanQuahog"
+                              ), 
+                 list(Group, `Fixed Gear`, `LG Mesh`,  `SM Mesh`, Recreational, `Clam Dredge`)]
 
 implement <- function(TAC, q, B, ...) {
 effort <- TAC / (q * B)
@@ -962,6 +895,11 @@ MAB.scene <- adjust.fishing(MAB.scene, parameter = 'ForcedEffort', group = 'Recr
                             sim.year = 1983:2017, value = c(rep(0, 15), rep(1, 5),
                                                             rep(1.5, 5), rep(2, 5),
                                                             rep(0.5, 5)))
+MAB.scene <- adjust.fishing(MAB.scene, parameter = 'ForcedEffort', group = 'Clam Dredge',
+                            sim.year = 1983:2017, value = c(rep(0, 15), rep(2.5, 5),
+                                                            rep(5, 5), rep(10, 5),
+                                                            rep(2.5, 5)))
+
 
 #Hopefully fixes the instability in the model
 MAB.scene$params$NoIntegrate[which(names(MAB.scene$params$NoIntegrate) %in%
@@ -980,6 +918,8 @@ MAB.run <- rsim.run(MAB.scene, years = 1983:2022, method = 'AB')
 
 ## Run the closed loop
 
+
+
 ```{r, warning=FALSE}
 set.seed(1234)
 
@@ -987,23 +927,36 @@ MAB.full <- copy(MAB.run)
 
 #Divide TAC proportionally between the four gears
 props <- qtable[, .SD / rowSums(.SD), .SDcols = c('LG Mesh', 'Fixed Gear',
-                                                  'SM Mesh', 'Recreational')]
+                                                  'SM Mesh', 'Recreational',
+                                                  'Clam Dredge')]
 props[, Group := qtable[, Group]]
 
 for(iyear in 2023:2042){
   MAB.full <- rsim.step(MAB.scene, MAB.full, method = 'AB', iyear)
     
   #New observations
-  new.sf <- GenData(MAB.full, 'SummerFlounder', iyear, Sigma = 0.1)
-  new.butter <- GenData(MAB.full, 'Butterfish', iyear, Sigma = 0.2)
-  new.scup <- GenData(MAB.full, 'Scup', iyear, Sigma = 0.1)
-  new.illex <- GenData(MAB.full, 'Illex', iyear, Sigma = 0.3)
+  new.mafmc <- purrr::map(mafmc, GenData, Rsim.output = MAB.full, sim.year = iyear, Sigma = 0.2)
   
-  #New TAC
-  index.sf <- new.sf$ObsBio
-  index.butter <- new.butter$ObsBio
-  index.scup <- new.scup$ObsBio
-  index.illex <- new.illex$ObsBio
+  #New "assessment" based on observed bio
+  index.mafmc <- purrr::map_dfr(new.mafmc,
+                        ~ .x[c("ObsBio")]) |>
+    dplyr::mutate(Species = mafmc)
+  
+  #Ref pts
+  Fofl.mafmc <- data.frame(Species = control.pars$Species,
+                           Fofl = control.pars$Fofl)
+  
+  
+  # new.sf <- GenData(MAB.full, 'SummerFlounder', iyear, Sigma = 0.1)
+  # new.butter <- GenData(MAB.full, 'Butterfish', iyear, Sigma = 0.2)
+  # new.scup <- GenData(MAB.full, 'Scup', iyear, Sigma = 0.1)
+  # new.illex <- GenData(MAB.full, 'Illex', iyear, Sigma = 0.3)
+  # 
+  # #New TAC
+  # index.sf <- new.sf$ObsBio
+  # index.butter <- new.butter$ObsBio
+  # index.scup <- new.scup$ObsBio
+  # index.illex <- new.illex$ObsBio
   
   #F_OFL is Fmsy
   Fofl.sf <- control.pars$Fofl[control.pars$Species=="SummerFlounder"]
