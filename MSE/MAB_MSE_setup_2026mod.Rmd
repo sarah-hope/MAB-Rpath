@@ -46,7 +46,7 @@ webplot(MAB, labels=T, fleets=T, highlight = 'SummerFlounder')
 
 ```
 
-These are the diets of the MAFMC species.
+These are the diets of the MAFMC species. MAFMC species in diets are highlighted in blue.
 
 ```{r, fig.width=10, fig.asp=1}
 mafmc <- c("AtlMackerel",
@@ -95,7 +95,7 @@ dietplot
 ```
 
 
-These are the mortality sources of the MAFMC species.
+These are the mortality sources of the MAFMC species. MAFMC species causing mortality are highlighted in blue. 
 
 ```{r, fig.width=10, fig.asp=1}
 check.mort <- function(rpath.obj, group){
@@ -160,12 +160,40 @@ mortplot <- ggplot(MAFMCmodmort, aes("", propmort, fill=mafmcpred)) +
 mortplot
 ```
 
+These are the fleets that catch MAFMC managed species
+
+```{r}
+MABlandings <- tibble::as_tibble(MAB$Landings, rownames = "Group") |>
+  tidyr::pivot_longer(cols = -Group, names_to = "Fleet", values_to = "Landings")
+
+MABdiscards <- tibble::as_tibble(MAB$Discards, rownames = "Group") |>
+  tidyr::pivot_longer(cols = -Group, names_to = "Fleet", values_to = "Discards")
+
+MABcatch <- merge(MABlandings, MABdiscards) |>
+  dplyr::mutate(Catch = Landings + Discards)
+
+MAFMCcatch <- MABcatch |>
+  dplyr::filter(Group %in% c(mafmc))
+
+sppcatchplot <- ggplot2::ggplot(MAFMCcatch, ggplot2::aes(x = Fleet, y = Catch)) +
+  ggplot2::geom_bar(stat = "identity") +
+  ggplot2::facet_wrap(~Group) +
+  ggplot2::coord_flip()
+
+fleetcatchplot <- ggplot2::ggplot(MAFMCcatch, ggplot2::aes(x = Group, y = Catch)) +
+  ggplot2::geom_bar(stat = "identity") +
+  ggplot2::facet_wrap(~Fleet) +
+  ggplot2::coord_flip()
+
+fleetcatchplot
+
+```
 
 # MAB Rpath fishing scenarios and simulated data
 
 All of this code is modified from https://github.com/thefaylab/cinar-mse-projects/blob/main/multispecies/RpathOM_HCR_PSPS.Rmd
 
-These are simulated fishing scenarios to create contrast in biomass and catch. 
+These are simulated fishing scenarios to create contrast in biomass and catch. We will use the top five fleets for MAFMC species: LG Mesh, SM Mesh, Clam Dredge, Recreational, and Fixed Gear.
 
 ```{r}
 #Add variable fishing in a dynamic run
@@ -179,6 +207,7 @@ MAB.scene <- adjust.fishing(MAB.scene, parameter = 'ForcedEffort', group = 'Fixe
                            sim.year = 1983:2017, value = c(rep(0, 15), rep(2.5, 5),
                                                            rep(5, 5), rep(10, 5),
                                                            rep(2.5, 5)))
+
 MAB.scene <- adjust.fishing(MAB.scene, parameter = 'ForcedEffort', group = 'SM Mesh',
                             sim.year = 1983:2017, value = c(rep(0, 15), rep(1, 5),
                                                             rep(1.5, 5), rep(2, 5),
@@ -198,7 +227,7 @@ MAB.run <- rsim.run(MAB.scene, years = 1983:2022)
 
 ```
 
-This is the impact of the fishing scenarios we have implemented across many of the MAFMC managed stocks. Butterfish and squids are seeing some predatory release despite an increase in fishing effort. We havent done anything with dredge gear so surfclams and quahogs are unaffected.
+This is the impact of the fishing scenarios we have implemented across many of the MAFMC managed stocks. Butterfish, mackerel, and squids are seeing some predatory release despite an increase in fishing effort.
 
 ```{r}
 #Plot results
@@ -637,7 +666,7 @@ estpars <- estpars |>
 
 The models have difficulty fitting the time series without high contrast, as might be expected. 
 
-Summer flounder and bluefish are converged, others are not.
+Summer flounder and bluefish converged, others not.
 
 We'll proceed with this example simply to demonstrate the closed loop with the MAFMC risk policy and ABC HCR in place but for real analyses scaling the assessment reference points into Rpath scale would be best.
 
@@ -857,11 +886,31 @@ We assume perfect implementation of the strategy - in that the realized catch is
 ```{r}
 #Cheating a little bit here
 frates <- Rpath::frate.table(MAB.scene)
+# use all gears
 qtable <- frates[Group %in% c('SummerFlounder', 'Butterfish', 'Scup', "Illex", "Loligo",
                                    "Bluefish", "BlackSeaBass", "AtlMackerel", "SpinyDogfish",
                                    "SurfClam", "OceanQuahog"
-                              ), 
-                 list(Group, `Fixed Gear`, `LG Mesh`,  `SM Mesh`, Recreational, `Clam Dredge`)]
+                              ), ]
+                 #list(Group, `Fixed Gear`, `LG Mesh`,  `SM Mesh`, Recreational, `Clam Dredge`)]
+
+# visualize
+qtlong <- qtable |>
+  tidyr::pivot_longer(-Group, names_to = "Gear", values_to = "Frate") |>
+  dplyr::filter(!Gear %in% c("Total"))
+
+Fspp <- ggplot2::ggplot(qtlong, ggplot2::aes(x = Gear, y=Frate)) +
+  ggplot2::geom_bar(stat = "identity") +
+  ggplot2::facet_wrap(~Group) +
+  ggplot2::coord_flip()
+
+Fspp
+
+Fgear <- ggplot2::ggplot(qtlong, ggplot2::aes(x = Group, y=Frate)) +
+  ggplot2::geom_bar(stat = "identity") +
+  ggplot2::facet_wrap(~Gear) +
+  ggplot2::coord_flip()
+
+Fgear
 
 implement <- function(TAC, q, B, ...) {
 effort <- TAC / (q * B)
@@ -918,14 +967,14 @@ MAB.run <- rsim.run(MAB.scene, years = 1983:2022, method = 'AB')
 
 ## Run the closed loop
 
-
+Main assumptions here are allocation of TAC to gears and which TACs lead effort. Based in the visualizations we will only use 5 gears: Clam Dredge, Fixed Gear, LG Mesh, SM Mesh, Recreational.
 
 ```{r, warning=FALSE}
 set.seed(1234)
 
 MAB.full <- copy(MAB.run)
 
-#Divide TAC proportionally between the four gears
+#Divide TAC proportionally across all relevant gears
 props <- qtable[, .SD / rowSums(.SD), .SDcols = c('LG Mesh', 'Fixed Gear',
                                                   'SM Mesh', 'Recreational',
                                                   'Clam Dredge')]
@@ -946,70 +995,61 @@ for(iyear in 2023:2042){
   Fofl.mafmc <- data.frame(Species = control.pars$Species,
                            Fofl = control.pars$Fofl)
   
-  
-  # new.sf <- GenData(MAB.full, 'SummerFlounder', iyear, Sigma = 0.1)
-  # new.butter <- GenData(MAB.full, 'Butterfish', iyear, Sigma = 0.2)
-  # new.scup <- GenData(MAB.full, 'Scup', iyear, Sigma = 0.1)
-  # new.illex <- GenData(MAB.full, 'Illex', iyear, Sigma = 0.3)
-  # 
-  # #New TAC
-  # index.sf <- new.sf$ObsBio
-  # index.butter <- new.butter$ObsBio
-  # index.scup <- new.scup$ObsBio
-  # index.illex <- new.illex$ObsBio
-  
-  #F_OFL is Fmsy
-  Fofl.sf <- control.pars$Fofl[control.pars$Species=="SummerFlounder"]
-  Fofl.butter <- control.pars$Fofl[control.pars$Species=="Butterfish"]
-  Fofl.scup <- control.pars$Fofl[control.pars$Species=="Scup"]
-  Fofl.illex <- control.pars$Fofl[control.pars$Species=="Illex"]
-  
-  TAC.sf <- control(index.sf, control.pars, Species = "SummerFlounder") * (index.sf * Fofl.sf)
-  TAC.butter <- control(index.butter, control.pars, Species = "Butterfish") * (index.butter * Fofl.butter)
-  TAC.scup <- control(index.scup, control.pars, Species = "Scup") * (index.scup * Fofl.scup)
-  TAC.illex <- control(index.illex, control.pars, Species = "Illex") * (index.illex * Fofl.illex)
-
+  #Calc TAC
+  TAC.mafmc <- merge(index.mafmc, Fofl.mafmc) |>
+    dplyr::mutate(ABCscal = control(ObsBio, control.pars, Species),
+                  TAC = ABCscal*Fofl*ObsBio) 
   
   #proportion TAC
-  TAC.sf.lgm <- TAC.sf * props[Group == 'SummerFlounder', `LG Mesh`]
-  TAC.sf.fix <- TAC.sf * props[Group == 'SummerFlounder', `Fixed Gear`]
-  TAC.sf.smm <- TAC.sf * props[Group == 'SummerFlounder', `SM Mesh`]
-  TAC.sf.rec <- TAC.sf * props[Group == 'SummerFlounder', `Recreational`]
+  TAC.prop <- merge(TAC.mafmc, props, by.x = "Species", by.y = "Group") |>
+    dplyr::mutate(TAC.lgm = TAC*`LG Mesh`,
+                  TAC.fix = TAC*`Fixed Gear`,
+                  TAC.smm = TAC*`SM Mesh`,
+                  TAC.rec = TAC*`Recreational`,
+                  TAC.cld = TAC*`Clam Dredge`)
+  
+  
+  #Implement new TAC via effort (these are the result of our scenario above and could be changed)
+  # Rec effort min of bluefish and summer flounder
+  # Small mesh min of butterfish and loligo
+  # Clam dredge min of surfclam and ocean quahog
+  # Large mesh scup and spiny dogsfish
+  # Fixed gear scup and bluefish
+  
+  effort.smm <- min(c(implement(TAC.prop$TAC.smm[TAC.prop$Species == "Butterfish"], 
+                                qtable[Group == 'Butterfish', `SM Mesh`],
+                                TAC.prop$ObsBio[TAC.prop$Species == "Butterfish"]),
+                      implement(TAC.prop$TAC.smm[TAC.prop$Species == "Loligo"], 
+                                qtable[Group == 'Loligo', `SM Mesh`],
+                                TAC.prop$ObsBio[TAC.prop$Species == "Loligo"])))
+  
+  effort.rec <- min(c(implement(TAC.prop$TAC.rec[TAC.prop$Species == "Bluefish"], 
+                                qtable[Group == 'Bluefish', Recreational],
+                                TAC.prop$ObsBio[TAC.prop$Species == "Bluefish"]),
+                      implement(TAC.prop$TAC.rec[TAC.prop$Species == "SummerFlounder"], 
+                                qtable[Group == 'SummerFlounder', Recreational],
+                                TAC.prop$ObsBio[TAC.prop$Species == "SummerFlounder"]))) 
 
-  TAC.butter.lgm <- TAC.butter * props[Group == 'Butterfish', `LG Mesh`]
-  TAC.butter.fix <- TAC.butter * props[Group == 'Butterfish', `Fixed Gear`]
-  TAC.butter.smm <- TAC.butter * props[Group == 'Butterfish', `SM Mesh`]
-  TAC.butter.rec <- TAC.butter * props[Group == 'Butterfish', `Recreational`]
+  effort.lgm <- min(c(implement(TAC.prop$TAC.lgm[TAC.prop$Species == "Scup"], 
+                                qtable[Group == 'Scup', `LG Mesh`],
+                                TAC.prop$ObsBio[TAC.prop$Species == "Scup"]),
+                      implement(TAC.prop$TAC.lgm[TAC.prop$Species == "SpinyDogfish"], 
+                                qtable[Group == 'SpinyDogfish', `LG Mesh`],
+                                TAC.prop$ObsBio[TAC.prop$Species == "SpinyDogfish"])))
   
-  TAC.scup.lgm <- TAC.scup * props[Group == 'Scup', `LG Mesh`]
-  TAC.scup.fix <- TAC.scup * props[Group == 'Scup', `Fixed Gear`]
-  TAC.scup.smm <- TAC.scup * props[Group == 'Scup', `SM Mesh`]
-  TAC.scup.rec <- TAC.scup * props[Group == 'Scup', `Recreational`]
-  
-  TAC.illex.lgm <- TAC.illex * props[Group == 'Illex', `LG Mesh`]
-  TAC.illex.fix <- TAC.illex * props[Group == 'Illex', `Fixed Gear`]
-  TAC.illex.smm <- TAC.illex * props[Group == 'Illex', `SM Mesh`]
-  TAC.illex.rec <- TAC.illex * props[Group == 'Illex', `Recreational`]
-  
-  
-  #Implement new TAC via effort
-  #Recreational will be set by the lower effort between sf and scup, sm mesh sf and butterfish
-  effort.smm <- min(c(implement(TAC.sf.smm, qtable[Group == 'SummerFlounder', `SM Mesh`],
-                                index.sf),
-                      implement(TAC.scup.smm, qtable[Group == 'Butterfish', `SM Mesh`],
-                                index.scup)))
-  effort.rec <- min(c(implement(TAC.sf.rec, qtable[Group == 'SummerFlounder', `Recreational`],
-                                index.sf),
-                      implement(TAC.scup.rec, qtable[Group == 'Scup', `Recreational`],
-                                index.scup))) 
-  #LG Mesh set by summer flounder
-  effort.lgm <- implement(TAC.butter.lgm, qtable[Group == 'SummerFlounder', `LG Mesh`],
-                          index.butter)
-  
-  #Fixed set by scup
-  effort.fix <- implement(TAC.scup.fix, qtable[Group == 'Scup', `Fixed Gear`],
-                          index.scup)
+  effort.fix <- min(c(implement(TAC.prop$TAC.fix[TAC.prop$Species == "Scup"], 
+                                qtable[Group == 'Scup', `Fixed Gear`],
+                                TAC.prop$ObsBio[TAC.prop$Species == "Scup"]),
+                      implement(TAC.prop$TAC.fix[TAC.prop$Species == "Bluefish"], 
+                                qtable[Group == 'BLuefish', `Fixed Gear`],
+                                TAC.prop$ObsBio[TAC.prop$Species == "Bluefish"])))
 
+  effort.cld <- min(c(implement(TAC.prop$TAC.cld[TAC.prop$Species == "SurfClam"], 
+                                qtable[Group == 'SurfClam', `Clam Dredge`],
+                                TAC.prop$ObsBio[TAC.prop$Species == "SurfClam"]),
+                      implement(TAC.prop$TAC.cld[TAC.prop$Species == "OceanQuahog"], 
+                                qtable[Group == 'OceanQuahog', `Clam Dredge`],
+                                TAC.prop$ObsBio[TAC.prop$Species == "OceanQuahog"])))
   
   #Set new Effort
   MAB.scene <- adjust.fishing(MAB.scene, 'ForcedEffort', 'LG Mesh', 
@@ -1020,6 +1060,8 @@ for(iyear in 2023:2042){
                              sim.year = iyear + 1, value = effort.rec)
   MAB.scene <- adjust.fishing(MAB.scene, 'ForcedEffort', 'SM Mesh', 
                              sim.year = iyear + 1, value = effort.smm)
+  MAB.scene <- adjust.fishing(MAB.scene, 'ForcedEffort', 'Clam Dredge', 
+                             sim.year = iyear + 1, value = effort.cld)
   
   } 
 
@@ -1037,7 +1079,7 @@ start[, Group := names(MAB.full$start_state$Biomass)]
 MAB.bio <- merge(MAB.bio, start, by = 'Group')
 MAB.bio[, Rel.biomass := Biomass / V1]
 
-ggplot(MAB.bio[Group %in% c('SummerFlounder', 'Butterfish', 'Scup', 'Illex')],
+ggplot(MAB.bio[Group %in% c(mafmc)],
        aes(x = Month, y = Rel.biomass, col = Group)) +
   geom_line()
 ```
@@ -1045,7 +1087,7 @@ ggplot(MAB.bio[Group %in% c('SummerFlounder', 'Butterfish', 'Scup', 'Illex')],
 Collect the results for further analysis
 ```{r}
 #Get in a similar format to SS models run in other rmds
-sp.cols <- which(colnames(MAB.full$annual_Biomass) %in% c('SummerFlounder', 'Butterfish', 'Scup', 'Illex'))
+sp.cols <- which(colnames(MAB.full$annual_Biomass) %in% c(mafmc))
 
 #Biomass
 biomass <- as.data.table(MAB.full$annual_Biomass[, sp.cols])
@@ -1066,82 +1108,86 @@ output[, HCR := 'HCR_mineft']
 ## Rerun simulation but with max effort taken rather than min
 
 ```{r, warning=FALSE}
-set.seed(123)
+set.seed(1234)
 
 MAB.full <- copy(MAB.run)
 
-#Divide TAC proportionally between the three gears
+#Divide TAC proportionally across all relevant gears
 props <- qtable[, .SD / rowSums(.SD), .SDcols = c('LG Mesh', 'Fixed Gear',
-                                                  'SM Mesh', 'Recreational')]
+                                                  'SM Mesh', 'Recreational',
+                                                  'Clam Dredge')]
 props[, Group := qtable[, Group]]
 
 for(iyear in 2023:2042){
   MAB.full <- rsim.step(MAB.scene, MAB.full, method = 'AB', iyear)
     
   #New observations
-  new.sf <- GenData(MAB.full, 'SummerFlounder', iyear, Sigma = 0.1)
-  new.butter <- GenData(MAB.full, 'Butterfish', iyear, Sigma = 0.2)
-  new.scup <- GenData(MAB.full, 'Scup', iyear, Sigma = 0.1)
-  new.illex <- GenData(MAB.full, 'Illex', iyear, Sigma = 0.3)
+  new.mafmc <- purrr::map(mafmc, GenData, Rsim.output = MAB.full, sim.year = iyear, Sigma = 0.2)
   
-  #New TAC
-  index.sf <- new.sf$ObsBio
-  index.butter <- new.butter$ObsBio
-  index.scup <- new.scup$ObsBio
-  index.illex <- new.illex$ObsBio
+  #New "assessment" based on observed bio
+  index.mafmc <- purrr::map_dfr(new.mafmc,
+                        ~ .x[c("ObsBio")]) |>
+    dplyr::mutate(Species = mafmc)
   
-  #F_OFL is Fmsy
-  Fofl.sf <- control.pars$Fofl[control.pars$Species=="SummerFlounder"]
-  Fofl.butter <- control.pars$Fofl[control.pars$Species=="Butterfish"]
-  Fofl.scup <- control.pars$Fofl[control.pars$Species=="Scup"]
-  Fofl.illex <- control.pars$Fofl[control.pars$Species=="Illex"]
+  #Ref pts
+  Fofl.mafmc <- data.frame(Species = control.pars$Species,
+                           Fofl = control.pars$Fofl)
   
-  TAC.sf <- control(index.sf, control.pars, Species = "SummerFlounder") * (index.sf * Fofl.sf)
-  TAC.butter <- control(index.butter, control.pars, Species = "Butterfish") * (index.butter * Fofl.butter)
-  TAC.scup <- control(index.scup, control.pars, Species = "Scup") * (index.scup * Fofl.scup)
-  TAC.illex <- control(index.illex, control.pars, Species = "Illex") * (index.illex * Fofl.illex)
-
+  #Calc TAC
+  TAC.mafmc <- merge(index.mafmc, Fofl.mafmc) |>
+    dplyr::mutate(ABCscal = control(ObsBio, control.pars, Species),
+                  TAC = ABCscal*Fofl*ObsBio) 
   
   #proportion TAC
-  TAC.sf.lgm <- TAC.sf * props[Group == 'SummerFlounder', `LG Mesh`]
-  TAC.sf.fix <- TAC.sf * props[Group == 'SummerFlounder', `Fixed Gear`]
-  TAC.sf.smm <- TAC.sf * props[Group == 'SummerFlounder', `SM Mesh`]
-  TAC.sf.rec <- TAC.sf * props[Group == 'SummerFlounder', `Recreational`]
+  TAC.prop <- merge(TAC.mafmc, props, by.x = "Species", by.y = "Group") |>
+    dplyr::mutate(TAC.lgm = TAC*`LG Mesh`,
+                  TAC.fix = TAC*`Fixed Gear`,
+                  TAC.smm = TAC*`SM Mesh`,
+                  TAC.rec = TAC*`Recreational`,
+                  TAC.cld = TAC*`Clam Dredge`)
+  
+  
+  #Implement new TAC via effort (these are the result of our scenario above and could be changed)
+  # Rec effort min of bluefish and summer flounder
+  # Small mesh min of butterfish and loligo
+  # Clam dredge min of surfclam and ocean quahog
+  # Large mesh scup and spiny dogsfish
+  # Fixed gear scup and bluefish
+  
+  effort.smm <- max(c(implement(TAC.prop$TAC.smm[TAC.prop$Species == "Butterfish"], 
+                                qtable[Group == 'Butterfish', `SM Mesh`],
+                                TAC.prop$ObsBio[TAC.prop$Species == "Butterfish"]),
+                      implement(TAC.prop$TAC.smm[TAC.prop$Species == "Loligo"], 
+                                qtable[Group == 'Loligo', `SM Mesh`],
+                                TAC.prop$ObsBio[TAC.prop$Species == "Loligo"])))
+  
+  effort.rec <- max(c(implement(TAC.prop$TAC.rec[TAC.prop$Species == "Bluefish"], 
+                                qtable[Group == 'Bluefish', Recreational],
+                                TAC.prop$ObsBio[TAC.prop$Species == "Bluefish"]),
+                      implement(TAC.prop$TAC.rec[TAC.prop$Species == "SummerFlounder"], 
+                                qtable[Group == 'SummerFlounder', Recreational],
+                                TAC.prop$ObsBio[TAC.prop$Species == "SummerFlounder"]))) 
 
-  TAC.butter.lgm <- TAC.butter * props[Group == 'Butterfish', `LG Mesh`]
-  TAC.butter.fix <- TAC.butter * props[Group == 'Butterfish', `Fixed Gear`]
-  TAC.butter.smm <- TAC.butter * props[Group == 'Butterfish', `SM Mesh`]
-  TAC.butter.rec <- TAC.butter * props[Group == 'Butterfish', `Recreational`]
+  effort.lgm <- max(c(implement(TAC.prop$TAC.lgm[TAC.prop$Species == "Scup"], 
+                                qtable[Group == 'Scup', `LG Mesh`],
+                                TAC.prop$ObsBio[TAC.prop$Species == "Scup"]),
+                      implement(TAC.prop$TAC.lgm[TAC.prop$Species == "SpinyDogfish"], 
+                                qtable[Group == 'SpinyDogfish', `LG Mesh`],
+                                TAC.prop$ObsBio[TAC.prop$Species == "SpinyDogfish"])))
   
-  TAC.scup.lgm <- TAC.scup * props[Group == 'Scup', `LG Mesh`]
-  TAC.scup.fix <- TAC.scup * props[Group == 'Scup', `Fixed Gear`]
-  TAC.scup.smm <- TAC.scup * props[Group == 'Scup', `SM Mesh`]
-  TAC.scup.rec <- TAC.scup * props[Group == 'Scup', `Recreational`]
-  
-  TAC.illex.lgm <- TAC.illex * props[Group == 'Illex', `LG Mesh`]
-  TAC.illex.fix <- TAC.illex * props[Group == 'Illex', `Fixed Gear`]
-  TAC.illex.smm <- TAC.illex * props[Group == 'Illex', `SM Mesh`]
-  TAC.illex.rec <- TAC.illex * props[Group == 'Illex', `Recreational`]
-  
-  
-  #Implement new TAC via effort
-  #Recreational will be set by the lower effort between sf and scup, sm mesh sf and butterfish
-  effort.smm <- max(c(implement(TAC.sf.smm, qtable[Group == 'SummerFlounder', `SM Mesh`],
-                                index.sf),
-                      implement(TAC.scup.smm, qtable[Group == 'Butterfish', `SM Mesh`],
-                                index.scup)))
-  effort.rec <- max(c(implement(TAC.sf.rec, qtable[Group == 'SummerFlounder', `Recreational`],
-                                index.sf),
-                      implement(TAC.scup.rec, qtable[Group == 'Scup', `Recreational`],
-                                index.scup))) 
-  #LG Mesh set by summer Flounder
-  effort.lgm <- implement(TAC.butter.lgm, qtable[Group == 'SummerFlounder', `LG Mesh`],
-                          index.butter)
-  
-  #Fixed set by scup
-  effort.fix <- implement(TAC.scup.fix, qtable[Group == 'Scup', `Fixed Gear`],
-                          index.scup)
+  effort.fix <- max(c(implement(TAC.prop$TAC.fix[TAC.prop$Species == "Scup"], 
+                                qtable[Group == 'Scup', `Fixed Gear`],
+                                TAC.prop$ObsBio[TAC.prop$Species == "Scup"]),
+                      implement(TAC.prop$TAC.fix[TAC.prop$Species == "Bluefish"], 
+                                qtable[Group == 'BLuefish', `Fixed Gear`],
+                                TAC.prop$ObsBio[TAC.prop$Species == "Bluefish"])))
 
+  effort.cld <- max(c(implement(TAC.prop$TAC.cld[TAC.prop$Species == "SurfClam"], 
+                                qtable[Group == 'SurfClam', `Clam Dredge`],
+                                TAC.prop$ObsBio[TAC.prop$Species == "SurfClam"]),
+                      implement(TAC.prop$TAC.cld[TAC.prop$Species == "OceanQuahog"], 
+                                qtable[Group == 'OceanQuahog', `Clam Dredge`],
+                                TAC.prop$ObsBio[TAC.prop$Species == "OceanQuahog"])))
   
   #Set new Effort
   MAB.scene <- adjust.fishing(MAB.scene, 'ForcedEffort', 'LG Mesh', 
@@ -1152,6 +1198,8 @@ for(iyear in 2023:2042){
                              sim.year = iyear + 1, value = effort.rec)
   MAB.scene <- adjust.fishing(MAB.scene, 'ForcedEffort', 'SM Mesh', 
                              sim.year = iyear + 1, value = effort.smm)
+  MAB.scene <- adjust.fishing(MAB.scene, 'ForcedEffort', 'Clam Dredge', 
+                             sim.year = iyear + 1, value = effort.cld)
   
   } 
 
@@ -1169,7 +1217,7 @@ start[, Group := names(MAB.full$start_state$Biomass)]
 MAB.bio <- merge(MAB.bio, start, by = 'Group')
 MAB.bio[, Rel.biomass := Biomass / V1]
 
-ggplot(MAB.bio[Group %in% c('SummerFlounder', 'Butterfish', 'Scup', "Illex")],
+ggplot(MAB.bio[Group %in% c(mafmc)],
        aes(x = Month, y = Rel.biomass, col = Group)) +
   geom_line()
 ```
