@@ -724,15 +724,15 @@ for(iyear in 2023:2042){
   #Recreational will be set by the lower effort between sf and scup, sm mesh sf and butterfish
   effort.smm <- min(c(implement(TAC.sf.smm, qtable[Group == 'SummerFlounder', `SM Mesh`],
                                 index.sf),
-                      implement(TAC.scup.smm, qtable[Group == 'Butterfish', `SM Mesh`],
-                                index.scup)))
+                      implement(TAC.butter.smm, qtable[Group == 'Butterfish', `SM Mesh`],
+                                index.butter)))
   effort.rec <- min(c(implement(TAC.sf.rec, qtable[Group == 'SummerFlounder', `Recreational`],
                                 index.sf),
                       implement(TAC.scup.rec, qtable[Group == 'Scup', `Recreational`],
                                 index.scup))) 
   #LG Mesh set by summer flounder
-  effort.lgm <- implement(TAC.butter.lgm, qtable[Group == 'SummerFlounder', `LG Mesh`],
-                          index.butter)
+  effort.lgm <- implement(TAC.sf.lgm, qtable[Group == 'SummerFlounder', `LG Mesh`],
+                          index.sf)
   
   #Fixed set by scup
   effort.fix <- implement(TAC.scup.fix, qtable[Group == 'Scup', `Fixed Gear`],
@@ -856,15 +856,15 @@ for(iyear in 2023:2042){
   #Recreational will be set by the lower effort between sf and scup, sm mesh sf and butterfish
   effort.smm <- max(c(implement(TAC.sf.smm, qtable[Group == 'SummerFlounder', `SM Mesh`],
                                 index.sf),
-                      implement(TAC.scup.smm, qtable[Group == 'Butterfish', `SM Mesh`],
-                                index.scup)))
+                      implement(TAC.butter.smm, qtable[Group == 'Butterfish', `SM Mesh`],
+                                index.butter)))
   effort.rec <- max(c(implement(TAC.sf.rec, qtable[Group == 'SummerFlounder', `Recreational`],
                                 index.sf),
                       implement(TAC.scup.rec, qtable[Group == 'Scup', `Recreational`],
                                 index.scup))) 
   #LG Mesh set by summer Flounder
-  effort.lgm <- implement(TAC.butter.lgm, qtable[Group == 'SummerFlounder', `LG Mesh`],
-                          index.butter)
+  effort.lgm <- implement(TAC.sf.lgm, qtable[Group == 'SummerFlounder', `LG Mesh`],
+                          index.sf)
   
   #Fixed set by scup
   effort.fix <- implement(TAC.scup.fix, qtable[Group == 'Scup', `Fixed Gear`],
