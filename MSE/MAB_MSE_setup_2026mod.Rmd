@@ -193,7 +193,7 @@ fleetcatchplot
 
 All of this code is modified from https://github.com/thefaylab/cinar-mse-projects/blob/main/multispecies/RpathOM_HCR_PSPS.Rmd
 
-These are simulated fishing scenarios to create contrast in biomass and catch. We will use the top five fleets for MAFMC species: LG Mesh, SM Mesh, Clam Dredge, Recreational, and Fixed Gear.
+These are simulated fishing scenarios to create contrast in biomass and catch. We will use the top five fleets for MAFMC species: LG Mesh, SM Mesh, Clam Dredge, Recreational, and Fixed Gear. And we'll add Pelagic gear for mackerel and butterfish.
 
 ```{r}
 #Add variable fishing in a dynamic run
@@ -207,7 +207,7 @@ MAB.scene <- adjust.fishing(MAB.scene, parameter = 'ForcedEffort', group = 'Fixe
                            sim.year = 1983:2017, value = c(rep(0, 15), rep(2.5, 5),
                                                            rep(5, 5), rep(10, 5),
                                                            rep(2.5, 5)))
-
+# these need lower effort or summer flounder crash
 MAB.scene <- adjust.fishing(MAB.scene, parameter = 'ForcedEffort', group = 'SM Mesh',
                             sim.year = 1983:2017, value = c(rep(0, 15), rep(1, 5),
                                                             rep(1.5, 5), rep(2, 5),
@@ -221,6 +221,12 @@ MAB.scene <- adjust.fishing(MAB.scene, parameter = 'ForcedEffort', group = 'Clam
                             sim.year = 1983:2017, value = c(rep(0, 15), rep(2.5, 5),
                                                             rep(5, 5), rep(10, 5),
                                                             rep(2.5, 5)))
+# do pelagics in a different order
+MAB.scene <- adjust.fishing(MAB.scene, parameter = 'ForcedEffort', group = 'Pelagic',
+                            sim.year = 1983:2017, value = c(rep(30, 15), rep(25, 5),
+                                                            rep(20, 5), rep(0, 5),
+                                                            rep(1, 5)))
+
 
 
 MAB.run <- rsim.run(MAB.scene, years = 1983:2022)
@@ -881,7 +887,13 @@ lines(simbio, simbio * control.pars$Fofl[control.pars$Species=="Illex"], lty=3, 
 ```
 
 
-We assume perfect implementation of the strategy - in that the realized catch is the same as the TAC.  Will also have to convert the catch target to effort as that is what drives the Rsim dynamics.  Rpath standardizes Effort to 1 so $Catch = qEB$ simplifies to $C = qB$ so $q = C/B$ or the initial $F$.  
+We assume perfect implementation of the strategy - in that the realized catch is the same as the TAC.  Will also have to convert the catch target to effort as that is what drives the Rsim dynamics.  Rpath standardizes Effort to 1 so base model $Catch = qEB$ simplifies to $C = qB$ so $q = C/B$ or the initial $F$.  
+
+This generally results in constant effort and never gets anywhere near TACs due to the way catch is spread across lots of fleets.
+
+Another approach would be to run the species specific tests using F forcing to be more precise about how the control rule works in theory. This would still involve the trophic interactions. We talked about increasing the pstar at lower levels of B for each species for a set number of years while keeping others at base F.
+
+Then we could do a subset of effort-based runs to look at tradeoffs across fleets.
 
 ```{r}
 #Cheating a little bit here
@@ -948,6 +960,11 @@ MAB.scene <- adjust.fishing(MAB.scene, parameter = 'ForcedEffort', group = 'Clam
                             sim.year = 1983:2017, value = c(rep(0, 15), rep(2.5, 5),
                                                             rep(5, 5), rep(10, 5),
                                                             rep(2.5, 5)))
+# do pelagics in a different order
+MAB.scene <- adjust.fishing(MAB.scene, parameter = 'ForcedEffort', group = 'Pelagic',
+                            sim.year = 1983:2017, value = c(rep(30, 15), rep(25, 5),
+                                                            rep(20, 5), rep(0, 5),
+                                                            rep(1, 5)))
 
 
 #Hopefully fixes the instability in the model
@@ -967,7 +984,7 @@ MAB.run <- rsim.run(MAB.scene, years = 1983:2022, method = 'AB')
 
 ## Run the closed loop
 
-Main assumptions here are allocation of TAC to gears and which TACs lead effort. Based in the visualizations we will only use 5 gears: Clam Dredge, Fixed Gear, LG Mesh, SM Mesh, Recreational.
+Main assumptions here are allocation of TAC to gears and which TACs lead effort. Based in the visualizations we will only use 5 gears: Clam Dredge, Fixed Gear, LG Mesh, SM Mesh, Recreational, and add Pelagic to attempt to move mackerel.
 
 ```{r, warning=FALSE}
 set.seed(1234)
@@ -977,10 +994,17 @@ MAB.full <- copy(MAB.run)
 #Divide TAC proportionally across all relevant gears
 props <- qtable[, .SD / rowSums(.SD), .SDcols = c('LG Mesh', 'Fixed Gear',
                                                   'SM Mesh', 'Recreational',
-                                                  'Clam Dredge')]
+                                                  'Clam Dredge', 'Pelagic')]
 props[, Group := qtable[, Group]]
 
+TACyrs <- data.frame()
+
+TACpropyrs <- data.frame()
+
+effortyrs <- data.frame()
+
 for(iyear in 2023:2042){
+
   MAB.full <- rsim.step(MAB.scene, MAB.full, method = 'AB', iyear)
     
   #New observations
@@ -998,7 +1022,12 @@ for(iyear in 2023:2042){
   #Calc TAC
   TAC.mafmc <- merge(index.mafmc, Fofl.mafmc) |>
     dplyr::mutate(ABCscal = control(ObsBio, control.pars, Species),
-                  TAC = ABCscal*Fofl*ObsBio) 
+                  TAC = ABCscal*Fofl*ObsBio,
+                  Year = iyear)
+  
+  # save TAC for comparison to catches
+  TACyrs <- rbind(TACyrs, TAC.mafmc)
+
   
   #proportion TAC
   TAC.prop <- merge(TAC.mafmc, props, by.x = "Species", by.y = "Group") |>
@@ -1006,7 +1035,58 @@ for(iyear in 2023:2042){
                   TAC.fix = TAC*`Fixed Gear`,
                   TAC.smm = TAC*`SM Mesh`,
                   TAC.rec = TAC*`Recreational`,
-                  TAC.cld = TAC*`Clam Dredge`)
+                  TAC.cld = TAC*`Clam Dredge`,
+                  TAC.pel = TAC*`Pelagic`)
+  
+  # save TAC for comparison to catches
+  TACpropyrs <- rbind(TACpropyrs, TAC.prop)
+  
+  # drive with catch?
+  MAB.scene <- adjust.fishing(MAB.scene, 'ForcedCatch', 'AtlMackerel', 
+                             sim.year = iyear + 1, 
+                             value = TAC.mafmc$TAC[TAC.mafmc$Species == "AtlMackerel"])
+
+  MAB.scene <- adjust.fishing(MAB.scene, 'ForcedCatch', 'BlackSeaBass', 
+                             sim.year = iyear + 1, 
+                             value = TAC.mafmc$TAC[TAC.mafmc$Species == "BlackSeaBass"])
+
+  MAB.scene <- adjust.fishing(MAB.scene, 'ForcedCatch', 'Bluefish', 
+                             sim.year = iyear + 1, 
+                             value = TAC.mafmc$TAC[TAC.mafmc$Species == "Bluefish"])
+
+  MAB.scene <- adjust.fishing(MAB.scene, 'ForcedCatch', 'Butterfish', 
+                             sim.year = iyear + 1, 
+                             value = TAC.mafmc$TAC[TAC.mafmc$Species == "Butterfish"])
+
+    MAB.scene <- adjust.fishing(MAB.scene, 'ForcedCatch', 'Illex', 
+                             sim.year = iyear + 1, 
+                             value = TAC.mafmc$TAC[TAC.mafmc$Species == "Illex"])
+
+  MAB.scene <- adjust.fishing(MAB.scene, 'ForcedCatch', 'Loligo', 
+                             sim.year = iyear + 1, 
+                             value = TAC.mafmc$TAC[TAC.mafmc$Species == "Loligo"])
+
+  MAB.scene <- adjust.fishing(MAB.scene, 'ForcedCatch', 'OceanQuahog', 
+                             sim.year = iyear + 1, 
+                             value = TAC.mafmc$TAC[TAC.mafmc$Species == "OceanQuahog"])
+
+  MAB.scene <- adjust.fishing(MAB.scene, 'ForcedCatch', 'Scup', 
+                             sim.year = iyear + 1, 
+                             value = TAC.mafmc$TAC[TAC.mafmc$Species == "Scup"])
+
+  MAB.scene <- adjust.fishing(MAB.scene, 'ForcedCatch', 'SpinyDogfish', 
+                             sim.year = iyear + 1, 
+                             value = TAC.mafmc$TAC[TAC.mafmc$Species == "SpinyDogfish"])
+
+  MAB.scene <- adjust.fishing(MAB.scene, 'ForcedCatch', 'SummerFlounder', 
+                             sim.year = iyear + 1, 
+                             value = TAC.mafmc$TAC[TAC.mafmc$Species == "SummerFlounder"])
+
+  MAB.scene <- adjust.fishing(MAB.scene, 'ForcedCatch', 'SurfClam', 
+                             sim.year = iyear + 1, 
+                             value = TAC.mafmc$TAC[TAC.mafmc$Species == "SurfClam"])
+
+
   
   
   #Implement new TAC via effort (these are the result of our scenario above and could be changed)
@@ -1015,57 +1095,91 @@ for(iyear in 2023:2042){
   # Clam dredge min of surfclam and ocean quahog
   # Large mesh scup and spiny dogsfish
   # Fixed gear scup and bluefish
-  
-  effort.smm <- min(c(implement(TAC.prop$TAC.smm[TAC.prop$Species == "Butterfish"], 
-                                qtable[Group == 'Butterfish', `SM Mesh`],
-                                TAC.prop$ObsBio[TAC.prop$Species == "Butterfish"]),
-                      implement(TAC.prop$TAC.smm[TAC.prop$Species == "Loligo"], 
-                                qtable[Group == 'Loligo', `SM Mesh`],
-                                TAC.prop$ObsBio[TAC.prop$Species == "Loligo"])))
-  
-  effort.rec <- min(c(implement(TAC.prop$TAC.rec[TAC.prop$Species == "Bluefish"], 
-                                qtable[Group == 'Bluefish', Recreational],
-                                TAC.prop$ObsBio[TAC.prop$Species == "Bluefish"]),
-                      implement(TAC.prop$TAC.rec[TAC.prop$Species == "SummerFlounder"], 
-                                qtable[Group == 'SummerFlounder', Recreational],
-                                TAC.prop$ObsBio[TAC.prop$Species == "SummerFlounder"]))) 
 
-  effort.lgm <- min(c(implement(TAC.prop$TAC.lgm[TAC.prop$Species == "Scup"], 
-                                qtable[Group == 'Scup', `LG Mesh`],
-                                TAC.prop$ObsBio[TAC.prop$Species == "Scup"]),
-                      implement(TAC.prop$TAC.lgm[TAC.prop$Species == "SpinyDogfish"], 
-                                qtable[Group == 'SpinyDogfish', `LG Mesh`],
-                                TAC.prop$ObsBio[TAC.prop$Species == "SpinyDogfish"])))
   
-  effort.fix <- min(c(implement(TAC.prop$TAC.fix[TAC.prop$Species == "Scup"], 
-                                qtable[Group == 'Scup', `Fixed Gear`],
-                                TAC.prop$ObsBio[TAC.prop$Species == "Scup"]),
-                      implement(TAC.prop$TAC.fix[TAC.prop$Species == "Bluefish"], 
-                                qtable[Group == 'BLuefish', `Fixed Gear`],
-                                TAC.prop$ObsBio[TAC.prop$Species == "Bluefish"])))
-
-  effort.cld <- min(c(implement(TAC.prop$TAC.cld[TAC.prop$Species == "SurfClam"], 
-                                qtable[Group == 'SurfClam', `Clam Dredge`],
-                                TAC.prop$ObsBio[TAC.prop$Species == "SurfClam"]),
-                      implement(TAC.prop$TAC.cld[TAC.prop$Species == "OceanQuahog"], 
-                                qtable[Group == 'OceanQuahog', `Clam Dredge`],
-                                TAC.prop$ObsBio[TAC.prop$Species == "OceanQuahog"])))
+  # effort.smm <- min(c(implement(TAC.prop$TAC.smm[TAC.prop$Species == "Butterfish"], 
+  #                               qtable[Group == 'Butterfish', `SM Mesh`],
+  #                               TAC.prop$ObsBio[TAC.prop$Species == "Butterfish"]),
+  #                     implement(TAC.prop$TAC.smm[TAC.prop$Species == "Loligo"], 
+  #                               qtable[Group == 'Loligo', `SM Mesh`],
+  #                               TAC.prop$ObsBio[TAC.prop$Species == "Loligo"])))
+  # 
+  # effort.rec <- min(c(implement(TAC.prop$TAC.rec[TAC.prop$Species == "Bluefish"], 
+  #                               qtable[Group == 'Bluefish', Recreational],
+  #                               TAC.prop$ObsBio[TAC.prop$Species == "Bluefish"]),
+  #                     implement(TAC.prop$TAC.rec[TAC.prop$Species == "SummerFlounder"], 
+  #                               qtable[Group == 'SummerFlounder', Recreational],
+  #                               TAC.prop$ObsBio[TAC.prop$Species == "SummerFlounder"]))) 
+  # 
+  # effort.lgm <- min(c(implement(TAC.prop$TAC.lgm[TAC.prop$Species == "Scup"], 
+  #                               qtable[Group == 'Scup', `LG Mesh`],
+  #                               TAC.prop$ObsBio[TAC.prop$Species == "Scup"]),
+  #                     implement(TAC.prop$TAC.lgm[TAC.prop$Species == "SpinyDogfish"], 
+  #                               qtable[Group == 'SpinyDogfish', `LG Mesh`],
+  #                               TAC.prop$ObsBio[TAC.prop$Species == "SpinyDogfish"])))
+  # 
+  # effort.fix <- min(c(implement(TAC.prop$TAC.fix[TAC.prop$Species == "Scup"], 
+  #                               qtable[Group == 'Scup', `Fixed Gear`],
+  #                               TAC.prop$ObsBio[TAC.prop$Species == "Scup"]),
+  #                     implement(TAC.prop$TAC.fix[TAC.prop$Species == "Bluefish"], 
+  #                               qtable[Group == 'BLuefish', `Fixed Gear`],
+  #                               TAC.prop$ObsBio[TAC.prop$Species == "Bluefish"])))
+  # 
+  # effort.cld <- min(c(implement(TAC.prop$TAC.cld[TAC.prop$Species == "SurfClam"], 
+  #                               qtable[Group == 'SurfClam', `Clam Dredge`],
+  #                               TAC.prop$ObsBio[TAC.prop$Species == "SurfClam"]),
+  #                     implement(TAC.prop$TAC.cld[TAC.prop$Species == "OceanQuahog"], 
+  #                               qtable[Group == 'OceanQuahog', `Clam Dredge`],
+  #                               TAC.prop$ObsBio[TAC.prop$Species == "OceanQuahog"])))
   
-  #Set new Effort
-  MAB.scene <- adjust.fishing(MAB.scene, 'ForcedEffort', 'LG Mesh', 
-                             sim.year = iyear + 1, value = effort.lgm)
-  MAB.scene <- adjust.fishing(MAB.scene, 'ForcedEffort', 'Fixed Gear', 
-                             sim.year = iyear + 1, value = effort.fix)
-  MAB.scene <- adjust.fishing(MAB.scene, 'ForcedEffort', 'Recreational', 
-                             sim.year = iyear + 1, value = effort.rec)
-  MAB.scene <- adjust.fishing(MAB.scene, 'ForcedEffort', 'SM Mesh', 
-                             sim.year = iyear + 1, value = effort.smm)
-  MAB.scene <- adjust.fishing(MAB.scene, 'ForcedEffort', 'Clam Dredge', 
-                             sim.year = iyear + 1, value = effort.cld)
+  # try simpler single dominant species
+  # effort.smm <- implement(TAC.prop$TAC.smm[TAC.prop$Species == "SummerFlounder"], 
+  #                                qtable[Group == 'SummerFlounder', `SM Mesh`],
+  #                                TAC.prop$ObsBio[TAC.prop$Species == "SummerFlounder"])
+  # 
+  # effort.lgm <- implement(TAC.prop$TAC.lgm[TAC.prop$Species == "SummerFlounder"], 
+  #                                qtable[Group == 'SummerFlounder', `LG Mesh`],
+  #                                TAC.prop$ObsBio[TAC.prop$Species == "SummerFlounder"])
+  # 
+  # effort.rec <- implement(TAC.prop$TAC.rec[TAC.prop$Species == "Bluefish"], 
+  #                                qtable[Group == 'Bluefish', `Recreational`],
+  #                                TAC.prop$ObsBio[TAC.prop$Species == "Bluefish"])
+  # 
+  # effort.cld <- implement(TAC.prop$TAC.cld[TAC.prop$Species == "OceanQuahog"], 
+  #                                qtable[Group == 'OceanQuahog', `Clam Dredge`],
+  #                                TAC.prop$ObsBio[TAC.prop$Species == "OceanQuahog"])
+  # 
+  # effort.fix <- implement(TAC.prop$TAC.fix[TAC.prop$Species == "Scup"], 
+  #                                qtable[Group == 'Scup', `Fixed Gear`],
+  #                                TAC.prop$ObsBio[TAC.prop$Species == "Scup"])
+  # 
+  # effort.pel <- implement(TAC.prop$TAC.pel[TAC.prop$Species == "AtlMackerel"], 
+  #                                qtable[Group == 'AtlMackerel', `Pelagic`],
+  #                                TAC.prop$ObsBio[TAC.prop$Species == "AtlMackerel"])
+  # 
+  # effortall <- cbind(effort.cld, effort.fix, effort.lgm, effort.rec, effort.smm, effort.pel, Year = iyear)
+  # 
+  # effortyrs <- rbind(effortyrs, effortall)
+  # 
+  # #Set new Effort 
+  # MAB.scene <- adjust.fishing(MAB.scene, 'ForcedEffort', 'LG Mesh', 
+  #                            sim.year = iyear + 1, value = effort.lgm)
+  # MAB.scene <- adjust.fishing(MAB.scene, 'ForcedEffort', 'Fixed Gear', 
+  #                            sim.year = iyear + 1, value = effort.fix)
+  # MAB.scene <- adjust.fishing(MAB.scene, 'ForcedEffort', 'Recreational', 
+  #                            sim.year = iyear + 1, value = effort.rec)
+  # MAB.scene <- adjust.fishing(MAB.scene, 'ForcedEffort', 'SM Mesh', 
+  #                            sim.year = iyear + 1, value = effort.smm)
+  # MAB.scene <- adjust.fishing(MAB.scene, 'ForcedEffort', 'Clam Dredge', 
+  #                            sim.year = iyear + 1, value = effort.cld)
+  # MAB.scene <- adjust.fishing(MAB.scene, 'ForcedEffort', 'Pelagic', 
+  #                            sim.year = iyear + 1, value = effort.pel)
   
   } 
 
 ```
+
+Now using ForcedCatch with the TAC but resulting catch is higher for summer flounder
 
 ```{r}
 #Plot results
@@ -1115,7 +1229,7 @@ MAB.full <- copy(MAB.run)
 #Divide TAC proportionally across all relevant gears
 props <- qtable[, .SD / rowSums(.SD), .SDcols = c('LG Mesh', 'Fixed Gear',
                                                   'SM Mesh', 'Recreational',
-                                                  'Clam Dredge')]
+                                                  'Clam Dredge', 'Pelagic')]
 props[, Group := qtable[, Group]]
 
 for(iyear in 2023:2042){
