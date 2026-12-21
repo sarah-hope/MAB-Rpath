@@ -23,6 +23,41 @@ ul.task-list li input[type="checkbox"] {
   margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
   vertical-align: middle;
 }
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
 </style>
 
 
@@ -80,8 +115,239 @@ ul.task-list li input[type="checkbox"] {
 <p>TODO: Review model pedigree and see if it needs any changes after the update.</p>
 <p>The steps required for this analysis include:</p>
 <ol type="1">
-<li>Generation of the ensemble of feasible ecosystem models in ecosense.</li>
+<li>Generation of the ensemble of feasible ecosystem models in ecosense. See <a href="https://noaa-edab.github.io/Rpath/articles/ecosense.html">ecosense vignette</a>. This is a test using the same setup as in the vignette. We will want to increase the number of runs until we keep probably 100 or more ecosystems?</li>
 </ol>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">load</span>(here<span class="sc">::</span><span class="fu">here</span>(<span class="st">"outputs/MAB_params_Rpath_2026.RData"</span>)) <span class="co"># object name MAB.rpath.params</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="fu">load</span>(here<span class="sc">::</span><span class="fu">here</span>(<span class="st">"outputs/MAB_Rpath_2026.RData"</span>)) <span class="co"># object name MAB.rpath</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="co"># balance the model from the params file, needed?</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="co">#MAB &lt;- Rpath::rpath(MAB.rpath.params) # gives same object as MAB.rpath loaded above</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="co"># create rsim scenario object</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>MAB_scene <span class="ot">&lt;-</span> Rpath<span class="sc">::</span><span class="fu">rsim.scenario</span>(MAB.rpath, MAB.rpath.params, <span class="at">years=</span><span class="dv">1</span><span class="sc">:</span><span class="dv">100</span>)</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="co"># One set of Ecosim parameters for the MAB model </span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>Rpath<span class="sc">::</span><span class="fu">rsim.sense</span>(MAB_scene, MAB.rpath.params, <span class="at">Vvary =</span> <span class="fu">c</span>(<span class="dv">0</span>,<span class="dv">0</span>), <span class="at">Dvary =</span> <span class="fu">c</span>(<span class="dv">0</span>,<span class="dv">0</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Rsim parameters for  
+
+  NumGroups NumLiving NumDetritus NumFleets
+1        66        53           1        12
+
+$params also includes:
+ [1] "NUM_GROUPS"       "NUM_LIVING"       "NUM_DEAD"         "NUM_GEARS"       
+ [5] "NUM_BIO"          "spname"           "spnum"            "B_BaseRef"       
+ [9] "MzeroMort"        "UnassimRespFrac"  "ActiveRespFrac"   "FtimeAdj"        
+[13] "FtimeQBOpt"       "PBopt"            "NoIntegrate"      "HandleSelf"      
+[17] "ScrambleSelf"     "PreyFrom"         "PreyTo"           "QQ"              
+[21] "DD"               "VV"               "HandleSwitch"     "PredPredWeight"  
+[25] "PreyPreyWeight"   "NumPredPreyLinks" "FishFrom"         "FishThrough"     
+[29] "FishQ"            "FishTo"           "NumFishingLinks"  "DetFrac"         
+[33] "DetFrom"          "DetTo"            "NumDetLinks"      "BURN_YEARS"      
+[37] "COUPLED"          "RK4_STEPS"        "SENSE_LIMIT"     </code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Setting the burn-in period in the MAB scenario object to 50 years.</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>MAB_scene<span class="sc">$</span>params<span class="sc">$</span>BURN_YEARS <span class="ot">&lt;-</span> <span class="dv">50</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>NUM_RUNS <span class="ot">&lt;-</span> <span class="dv">10000</span> <span class="co"># This is how many ecosystem parameter sets to generate</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>parlist<span class="ot">&lt;-</span><span class="fu">as.list</span>(<span class="fu">rep</span>(<span class="cn">NA</span>,NUM_RUNS)) <span class="co"># Creates lists to store the generated parameters</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>kept<span class="ot">&lt;-</span><span class="fu">rep</span>(<span class="cn">NA</span>,NUM_RUNS) <span class="co"># Object to keep track of kept systems</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">666</span>) <span class="co"># Optional, set seed so output can be replicated</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (i <span class="cf">in</span> <span class="dv">1</span><span class="sc">:</span>NUM_RUNS){</span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>  MABsense <span class="ot">&lt;-</span> MAB_scene <span class="co"># scenario object</span></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>  <span class="co"># INSERT SENSE ROUTINE BELOW</span></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>  parlist[[i]]<span class="ot">&lt;-</span> MAB_scene<span class="sc">$</span>params       <span class="co"># Base ecosim params</span></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>  parlist[[i]]<span class="ot">&lt;-</span> Rpath<span class="sc">::</span><span class="fu">rsim.sense</span>(MAB_scene, MAB.rpath.params, <span class="at">Vvary =</span> <span class="fu">c</span>(<span class="sc">-</span><span class="fl">4.5</span>,<span class="fl">4.5</span>), <span class="at">Dvary =</span> <span class="fu">c</span>(<span class="dv">0</span>,<span class="dv">0</span>)) <span class="co"># Replace the base params with Ecosense params</span></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>  MABsense<span class="sc">$</span>start_state<span class="sc">$</span>Biomass <span class="ot">&lt;-</span> parlist[[i]]<span class="sc">$</span>B_BaseRef <span class="co"># Apply the Ecosense starting biomass</span></span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a>  parlist[[i]]<span class="sc">$</span>BURN_YEARS <span class="ot">&lt;-</span> <span class="dv">50</span>         <span class="co"># Set Burn Years to 50</span></span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a>  MABsense<span class="sc">$</span>params <span class="ot">&lt;-</span> parlist[[i]] <span class="co"># replace base params with the Ecosense generated params</span></span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a>  MABtest <span class="ot">&lt;-</span> Rpath<span class="sc">::</span><span class="fu">rsim.run</span>(MABsense, <span class="at">method=</span><span class="st">"AB"</span>) <span class="co"># Run rsim with the generated system</span></span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a>  failList <span class="ot">&lt;-</span> <span class="fu">which</span>(<span class="fu">is.na</span>(MABtest<span class="sc">$</span>end_state<span class="sc">$</span>Biomass))</span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a>  <span class="co">#{if (length(failList)&gt;0)</span></span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a>  <span class="co">#{cat(i,": fail in year ",MABtest$crash_year,": ",MABtest$params$spname[failList],"\n"); kept[i]&lt;-F; flush.console()}</span></span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a>  <span class="co">#  else </span></span>
+<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="fu">length</span>(failList)<span class="sc">==</span><span class="dv">0</span>)</span>
+<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a>    {<span class="fu">cat</span>(i,<span class="st">": success!</span><span class="sc">\n</span><span class="st">"</span>); kept[i]<span class="ot">&lt;-</span>T;  <span class="fu">flush.console</span>()}<span class="co">#} # output for the console</span></span>
+<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a>  parlist[[i]]<span class="sc">$</span>BURN_YEARS <span class="ot">&lt;-</span> <span class="dv">1</span></span>
+<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>357 : success!
+1421 : success!
+3011 : success!
+6852 : success!
+6866 : success!
+7102 : success!
+7605 : success!
+8071 : success!
+9685 : success!
+9767 : success!</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>KEPT <span class="ot">&lt;-</span> <span class="fu">which</span>(kept<span class="sc">==</span><span class="cn">TRUE</span>); KEPT <span class="co"># the number associated with the kept system</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code> [1]  357 1421 3011 6852 6866 7102 7605 8071 9685 9767</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>nkept <span class="ot">&lt;-</span> <span class="fu">length</span>(KEPT); nkept <span class="co"># how many were kept</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 10</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="dv">1</span><span class="sc">-</span>(nkept<span class="sc">/</span>NUM_RUNS) <span class="co"># rejection rate</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 0.999</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>ecos <span class="ot">&lt;-</span> <span class="fu">as.list</span>(<span class="fu">rep</span>(<span class="cn">NA</span>,<span class="fu">length</span>(KEPT))) <span class="co"># lists for simulated ecosystems</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>k <span class="ot">&lt;-</span> <span class="dv">0</span>  <span class="co"># counter for simulated ecosystems</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (i <span class="cf">in</span> KEPT) {</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>  MAB_scene<span class="sc">$</span>start_state<span class="sc">$</span>Biomass <span class="ot">&lt;-</span> parlist[[i]]<span class="sc">$</span>B_BaseRef <span class="co"># set the starting Biomass to the generated values</span></span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>  MABsense <span class="ot">&lt;-</span> MAB_scene <span class="co"># set up the scenario object</span></span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>  MABsense<span class="sc">$</span>params <span class="ot">&lt;-</span> parlist[[i]] <span class="co"># set the params in the scenario object equal to the generated params.</span></span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>  MABsense<span class="sc">$</span>BURN_YEARS <span class="ot">&lt;-</span> <span class="sc">-</span><span class="dv">1</span> <span class="co"># no burn-in period</span></span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>  k <span class="ot">&lt;-</span> k <span class="sc">+</span> <span class="dv">1</span> <span class="co"># set the number for the simulated ecosystem</span></span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>  ecos[[k]] <span class="ot">&lt;-</span> Rpath<span class="sc">::</span><span class="fu">rsim.run</span>(MABsense, <span class="at">method=</span><span class="st">'AB'</span>) <span class="co"># run rsim.run on the generated system</span></span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">print</span>(<span class="fu">c</span>(<span class="st">"Ecosystem no."</span>,k,<span class="st">"out of"</span>,nkept)) <span class="co"># progress output to console</span></span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] "Ecosystem no." "1"             "out of"        "10"           
+[1] "Ecosystem no." "2"             "out of"        "10"           
+[1] "Ecosystem no." "3"             "out of"        "10"           
+[1] "Ecosystem no." "4"             "out of"        "10"           
+[1] "Ecosystem no." "5"             "out of"        "10"           
+[1] "Ecosystem no." "6"             "out of"        "10"           
+[1] "Ecosystem no." "7"             "out of"        "10"           
+[1] "Ecosystem no." "8"             "out of"        "10"           
+[1] "Ecosystem no." "9"             "out of"        "10"           
+[1] "Ecosystem no." "10"            "out of"        "10"           </code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>relB_ecos <span class="ot">&lt;-</span> <span class="fu">as.list</span>(<span class="fu">rep</span>(<span class="cn">NA</span>,<span class="fu">length</span>(KEPT))) <span class="co"># list to output relative biomass</span></span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>k <span class="ot">&lt;-</span> <span class="dv">0</span></span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (i <span class="cf">in</span> <span class="dv">1</span><span class="sc">:</span>nkept) {</span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>  spname <span class="ot">&lt;-</span> <span class="fu">colnames</span>(ecos[[i]]<span class="sc">$</span>out_Biomass[,<span class="dv">2</span><span class="sc">:</span><span class="fu">ncol</span>(ecos[[i]]<span class="sc">$</span>out_Biomass)])</span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>  biomass <span class="ot">&lt;-</span> ecos[[i]]<span class="sc">$</span>out_Biomass[, spname]</span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>  n <span class="ot">&lt;-</span> <span class="fu">ncol</span>(biomass)</span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a>  start.bio <span class="ot">&lt;-</span> biomass[<span class="dv">1</span>, ] <span class="co"># the drawn starting biomass </span></span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a>  start.bio[<span class="fu">which</span>(start.bio <span class="sc">==</span> <span class="dv">0</span>)] <span class="ot">&lt;-</span> <span class="dv">1</span></span>
+<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a>  rel.bio <span class="ot">&lt;-</span> <span class="fu">matrix</span>(<span class="cn">NA</span>, <span class="fu">dim</span>(biomass)[<span class="dv">1</span>], <span class="fu">dim</span>(biomass)[<span class="dv">2</span>])</span>
+<span id="cb13-10"><a href="#cb13-10" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span>(isp <span class="cf">in</span> <span class="dv">1</span><span class="sc">:</span>n) rel.bio[, isp] <span class="ot">&lt;-</span> biomass[, isp] <span class="sc">/</span> start.bio[isp] <span class="co"># biomass relative to biomass at t=1</span></span>
+<span id="cb13-11"><a href="#cb13-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">colnames</span>(rel.bio) <span class="ot">&lt;-</span> spname</span>
+<span id="cb13-12"><a href="#cb13-12" aria-hidden="true" tabindex="-1"></a>  k <span class="ot">&lt;-</span> k <span class="sc">+</span> <span class="dv">1</span></span>
+<span id="cb13-13"><a href="#cb13-13" aria-hidden="true" tabindex="-1"></a>  relB_ecos[[k]] <span class="ot">&lt;-</span> rel.bio</span>
+<span id="cb13-14"><a href="#cb13-14" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb13-15"><a href="#cb13-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-16"><a href="#cb13-16" aria-hidden="true" tabindex="-1"></a>this_species <span class="ot">&lt;-</span> <span class="st">"SummerFlounder"</span></span>
+<span id="cb13-17"><a href="#cb13-17" aria-hidden="true" tabindex="-1"></a>plot_mat <span class="ot">&lt;-</span> <span class="fu">matrix</span>(<span class="at">nrow=</span><span class="dv">1200</span>, <span class="at">ncol=</span>nkept) <span class="co"># matrix of fluke trajectories from all generated systems</span></span>
+<span id="cb13-18"><a href="#cb13-18" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (i <span class="cf">in</span> <span class="dv">1</span><span class="sc">:</span>nkept) {</span>
+<span id="cb13-19"><a href="#cb13-19" aria-hidden="true" tabindex="-1"></a>  plot_mat[,i] <span class="ot">&lt;-</span> relB_ecos[[i]][,this_species]</span>
+<span id="cb13-20"><a href="#cb13-20" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb13-21"><a href="#cb13-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-22"><a href="#cb13-22" aria-hidden="true" tabindex="-1"></a>plot_col <span class="ot">&lt;-</span> viridis<span class="sc">::</span><span class="fu">viridis</span>(nkept)</span>
+<span id="cb13-23"><a href="#cb13-23" aria-hidden="true" tabindex="-1"></a><span class="co">#layout(matrix(c(1,1,1,1,1,1,2,2), nrow = 1, ncol = 8, byrow = TRUE))</span></span>
+<span id="cb13-24"><a href="#cb13-24" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(<span class="dv">1</span><span class="sc">:</span><span class="dv">1200</span>, relB_ecos[[<span class="dv">1</span>]][,this_species], <span class="at">type=</span><span class="st">'n'</span>, <span class="at">xlab=</span><span class="st">"Months"</span>,</span>
+<span id="cb13-25"><a href="#cb13-25" aria-hidden="true" tabindex="-1"></a>     <span class="at">ylab=</span><span class="st">"Relative biomass"</span>, <span class="at">ylim=</span><span class="fu">c</span>(<span class="fu">min</span>(plot_mat),<span class="fu">max</span>(plot_mat)), <span class="at">main=</span>this_species)</span>
+<span id="cb13-26"><a href="#cb13-26" aria-hidden="true" tabindex="-1"></a><span class="co"># one line for pollock in each of the generated systems</span></span>
+<span id="cb13-27"><a href="#cb13-27" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (i <span class="cf">in</span> <span class="dv">1</span><span class="sc">:</span>nkept) {</span>
+<span id="cb13-28"><a href="#cb13-28" aria-hidden="true" tabindex="-1"></a>  <span class="fu">lines</span>(<span class="dv">1</span><span class="sc">:</span><span class="dv">1200</span>, relB_ecos[[i]][,this_species], <span class="at">lwd=</span><span class="dv">2</span>, <span class="at">col=</span>plot_col[i])</span>
+<span id="cb13-29"><a href="#cb13-29" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="WorkflowNotes_files/figure-html/unnamed-chunk-1-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="co"># distribution of fluke relative biomasses</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a><span class="fu">boxplot</span>(plot_mat[<span class="dv">1200</span>,], <span class="at">ylim=</span><span class="fu">c</span>(<span class="fu">min</span>(plot_mat),<span class="fu">max</span>(plot_mat)), <span class="at">yaxt=</span><span class="st">'n'</span>)</span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a><span class="fu">axis</span>(<span class="at">side=</span><span class="dv">2</span>, <span class="at">at=</span><span class="fu">c</span>(<span class="fu">seq</span>(<span class="dv">0</span>,<span class="dv">40</span>,<span class="dv">10</span>)), <span class="at">tick=</span><span class="cn">TRUE</span>, <span class="at">labels=</span>F)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="WorkflowNotes_files/figure-html/unnamed-chunk-1-2.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>ecos_sp <span class="ot">&lt;-</span> <span class="fu">as.list</span>(<span class="fu">rep</span>(<span class="cn">NA</span>,<span class="fu">length</span>(KEPT))) <span class="co"># lists for simulated ecosystems</span></span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>k <span class="ot">&lt;-</span> <span class="dv">0</span>  <span class="co"># counter for simulated ecosystems</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (i <span class="cf">in</span> KEPT) {</span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>  MAB_scene<span class="sc">$</span>start_state<span class="sc">$</span>Biomass <span class="ot">&lt;-</span> parlist[[i]]<span class="sc">$</span>B_BaseRef <span class="co"># set the starting Biomass to the generated values</span></span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>  MABsense <span class="ot">&lt;-</span> MAB_scene <span class="co"># set up the scenario object</span></span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>  MABsense <span class="ot">&lt;-</span> Rpath<span class="sc">::</span><span class="fu">adjust.fishing</span>(MABsense, <span class="st">"ForcedFRate"</span>, <span class="at">group=</span>this_species, <span class="at">sim.year=</span><span class="dv">51</span><span class="sc">:</span><span class="dv">100</span>, <span class="at">value=</span><span class="dv">2</span>) <span class="co"># perturb pollock FRate</span></span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>  MABsense<span class="sc">$</span>params <span class="ot">&lt;-</span> parlist[[i]] <span class="co"># set the params in the scenario object equal to the generated params.</span></span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>  MABsense<span class="sc">$</span>BURN_YEARS <span class="ot">&lt;-</span> <span class="sc">-</span><span class="dv">1</span> <span class="co"># no burn-in period</span></span>
+<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a>  k <span class="ot">&lt;-</span> k <span class="sc">+</span> <span class="dv">1</span> <span class="co"># set the number for the simulated ecosystem</span></span>
+<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a>  ecos_sp[[k]] <span class="ot">&lt;-</span> Rpath<span class="sc">::</span><span class="fu">rsim.run</span>(MABsense,<span class="at">method=</span><span class="st">'AB'</span>) <span class="co"># run rsim.run on the generated system</span></span>
+<span id="cb15-11"><a href="#cb15-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">print</span>(<span class="fu">c</span>(<span class="st">"Ecosystem no."</span>, k, <span class="st">"out of"</span>, nkept)) <span class="co"># progress output to console</span></span>
+<span id="cb15-12"><a href="#cb15-12" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] "Ecosystem no." "1"             "out of"        "10"           
+[1] "Ecosystem no." "2"             "out of"        "10"           
+[1] "Ecosystem no." "3"             "out of"        "10"           
+[1] "Ecosystem no." "4"             "out of"        "10"           
+[1] "Ecosystem no." "5"             "out of"        "10"           
+[1] "Ecosystem no." "6"             "out of"        "10"           
+[1] "Ecosystem no." "7"             "out of"        "10"           
+[1] "Ecosystem no." "8"             "out of"        "10"           
+[1] "Ecosystem no." "9"             "out of"        "10"           
+[1] "Ecosystem no." "10"            "out of"        "10"           </code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb17"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>relB_ecos_sp <span class="ot">&lt;-</span> <span class="fu">as.list</span>(<span class="fu">rep</span>(<span class="cn">NA</span>,<span class="fu">length</span>(KEPT)))</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>k <span class="ot">&lt;-</span> <span class="dv">0</span></span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (i <span class="cf">in</span> <span class="dv">1</span><span class="sc">:</span>nkept) {</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>  spname <span class="ot">&lt;-</span> <span class="fu">colnames</span>(ecos_sp[[i]]<span class="sc">$</span>out_Biomass[,<span class="dv">2</span><span class="sc">:</span><span class="fu">ncol</span>(ecos_sp[[i]]<span class="sc">$</span>out_Biomass)])</span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>  biomass <span class="ot">&lt;-</span> ecos_sp[[i]]<span class="sc">$</span>out_Biomass[, spname]</span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>  n <span class="ot">&lt;-</span> <span class="fu">ncol</span>(biomass)</span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>  start.bio <span class="ot">&lt;-</span> biomass[<span class="dv">600</span>, ] <span class="co"># end of burn-in</span></span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a>  start.bio[<span class="fu">which</span>(start.bio <span class="sc">==</span> <span class="dv">0</span>)] <span class="ot">&lt;-</span> <span class="dv">1</span></span>
+<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a>  rel.bio <span class="ot">&lt;-</span> <span class="fu">matrix</span>(<span class="cn">NA</span>, <span class="fu">dim</span>(biomass)[<span class="dv">1</span>], <span class="fu">dim</span>(biomass)[<span class="dv">2</span>])</span>
+<span id="cb17-10"><a href="#cb17-10" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span>(isp <span class="cf">in</span> <span class="dv">1</span><span class="sc">:</span>n) rel.bio[, isp] <span class="ot">&lt;-</span> biomass[, isp] <span class="sc">/</span> start.bio[isp] <span class="co"># biomass relative to the end of burn-in biomass</span></span>
+<span id="cb17-11"><a href="#cb17-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">colnames</span>(rel.bio) <span class="ot">&lt;-</span> spname</span>
+<span id="cb17-12"><a href="#cb17-12" aria-hidden="true" tabindex="-1"></a>  k <span class="ot">&lt;-</span> k <span class="sc">+</span> <span class="dv">1</span></span>
+<span id="cb17-13"><a href="#cb17-13" aria-hidden="true" tabindex="-1"></a>  relB_ecos_sp[[k]] <span class="ot">&lt;-</span> rel.bio</span>
+<span id="cb17-14"><a href="#cb17-14" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb17-15"><a href="#cb17-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-16"><a href="#cb17-16" aria-hidden="true" tabindex="-1"></a><span class="co"># zooms in on perturbed portion from year 50 on</span></span>
+<span id="cb17-17"><a href="#cb17-17" aria-hidden="true" tabindex="-1"></a>plot_mat_sp <span class="ot">&lt;-</span> <span class="fu">matrix</span>(<span class="at">nrow=</span><span class="dv">1200</span>, <span class="at">ncol=</span>nkept)</span>
+<span id="cb17-18"><a href="#cb17-18" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (i <span class="cf">in</span> <span class="dv">1</span><span class="sc">:</span>nkept) {</span>
+<span id="cb17-19"><a href="#cb17-19" aria-hidden="true" tabindex="-1"></a>  plot_mat_sp[,i] <span class="ot">&lt;-</span> relB_ecos_sp[[i]][,this_species]</span>
+<span id="cb17-20"><a href="#cb17-20" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb17-21"><a href="#cb17-21" aria-hidden="true" tabindex="-1"></a><span class="co">#layout(matrix(c(1,1,1,1,1,1,2,2), nrow = 1, ncol = 8, byrow = TRUE))</span></span>
+<span id="cb17-22"><a href="#cb17-22" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(<span class="dv">601</span><span class="sc">:</span><span class="dv">1200</span>, relB_ecos_sp[[<span class="dv">1</span>]][<span class="dv">601</span><span class="sc">:</span><span class="dv">1200</span>,this_species], <span class="at">type=</span><span class="st">'n'</span>, <span class="at">xlab=</span><span class="st">"Months"</span>,</span>
+<span id="cb17-23"><a href="#cb17-23" aria-hidden="true" tabindex="-1"></a>     <span class="at">ylab=</span><span class="st">"Relative biomass"</span>, <span class="at">ylim=</span><span class="fu">c</span>(<span class="fu">min</span>(plot_mat_sp[<span class="dv">601</span><span class="sc">:</span><span class="dv">1200</span>,]),<span class="fu">max</span>(plot_mat_sp[<span class="dv">601</span><span class="sc">:</span><span class="dv">1200</span>,])), <span class="at">main=</span>this_species)</span>
+<span id="cb17-24"><a href="#cb17-24" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (i <span class="cf">in</span> <span class="dv">1</span><span class="sc">:</span>nkept) {</span>
+<span id="cb17-25"><a href="#cb17-25" aria-hidden="true" tabindex="-1"></a>  <span class="fu">lines</span>(<span class="dv">601</span><span class="sc">:</span><span class="dv">1200</span>, relB_ecos_sp[[i]][<span class="dv">601</span><span class="sc">:</span><span class="dv">1200</span>,this_species], <span class="at">lwd=</span><span class="dv">2</span>, <span class="at">col=</span>plot_col[i])</span>
+<span id="cb17-26"><a href="#cb17-26" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="WorkflowNotes_files/figure-html/unnamed-chunk-1-3.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb18"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="fu">boxplot</span>(plot_mat_sp[<span class="dv">1200</span>,], <span class="at">ylim=</span><span class="fu">c</span>(<span class="fu">min</span>(plot_mat_sp[<span class="dv">601</span><span class="sc">:</span><span class="dv">1200</span>,]),<span class="fu">max</span>(plot_mat_sp[<span class="dv">601</span><span class="sc">:</span><span class="dv">1200</span>,])))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="WorkflowNotes_files/figure-html/unnamed-chunk-1-4.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb19"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>sp_perturb_out <span class="ot">&lt;-</span> <span class="fu">matrix</span>(<span class="at">nrow=</span>nkept, <span class="at">ncol=</span>(MAB.rpath<span class="sc">$</span>NUM_LIVING<span class="sc">+</span>MAB.rpath<span class="sc">$</span>NUM_DEAD))</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span>(i <span class="cf">in</span> <span class="dv">1</span><span class="sc">:</span>nkept){</span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>  sp_perturb_out[i,] <span class="ot">&lt;-</span> relB_ecos_sp[[i]][<span class="dv">1200</span>,]</span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a><span class="fu">colnames</span>(sp_perturb_out) <span class="ot">&lt;-</span> <span class="fu">colnames</span>(relB_ecos_sp[[<span class="dv">1</span>]])</span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a><span class="fu">par</span>(<span class="at">mfrow=</span><span class="fu">c</span>(<span class="dv">1</span>,<span class="dv">1</span>), <span class="at">mar=</span><span class="fu">c</span>(<span class="dv">9</span>,<span class="dv">3</span>,<span class="fl">0.5</span>,<span class="fl">0.5</span>))</span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a><span class="fu">boxplot</span>(sp_perturb_out, <span class="at">outline=</span><span class="cn">FALSE</span>, <span class="at">las=</span><span class="dv">2</span>, <span class="at">cex.axis=</span><span class="fl">0.6</span>)</span>
+<span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a><span class="fu">abline</span>(<span class="at">h=</span><span class="dv">1</span>, <span class="at">lty=</span><span class="dv">2</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="WorkflowNotes_files/figure-html/unnamed-chunk-1-5.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+</div>
+<p>Ecosense works for a simple perturbation but with this model we need to generate more than 10000 to get 100 that work.</p>
 <p>In each of the saved feasible ecosystems (can be done in parallel):</p>
 <ol type="1">
 <li>Simulation of an ecosystem-wide fishing history with sufficient contrast to fit single species “assessments” for each stock. These assessments are required at least once in the run to establish reference points for use in the MAFMC risk policy.

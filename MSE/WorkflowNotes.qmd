@@ -24,7 +24,154 @@ TODO: Review model pedigree and see if it needs any changes after the update.
 
 The steps required for this analysis include:
 
-1.  Generation of the ensemble of feasible ecosystem models in ecosense.
+1.  Generation of the ensemble of feasible ecosystem models in ecosense. See [ecosense vignette](https://noaa-edab.github.io/Rpath/articles/ecosense.html). This is a test using the same setup as in the vignette. We will want to increase the number of runs until we keep probably 100 or more ecosystems?
+
+```{r}
+
+load(here::here("outputs/MAB_params_Rpath_2026.RData")) # object name MAB.rpath.params
+load(here::here("outputs/MAB_Rpath_2026.RData")) # object name MAB.rpath
+
+# balance the model from the params file, needed?
+#MAB <- Rpath::rpath(MAB.rpath.params) # gives same object as MAB.rpath loaded above
+
+# create rsim scenario object
+MAB_scene <- Rpath::rsim.scenario(MAB.rpath, MAB.rpath.params, years=1:100)
+
+# One set of Ecosim parameters for the MAB model 
+Rpath::rsim.sense(MAB_scene, MAB.rpath.params, Vvary = c(0,0), Dvary = c(0,0))
+
+# Setting the burn-in period in the MAB scenario object to 50 years.
+MAB_scene$params$BURN_YEARS <- 50
+
+
+NUM_RUNS <- 10000 # This is how many ecosystem parameter sets to generate
+parlist<-as.list(rep(NA,NUM_RUNS)) # Creates lists to store the generated parameters
+kept<-rep(NA,NUM_RUNS) # Object to keep track of kept systems
+set.seed(666) # Optional, set seed so output can be replicated
+
+for (i in 1:NUM_RUNS){
+  MABsense <- MAB_scene # scenario object
+  # INSERT SENSE ROUTINE BELOW
+  parlist[[i]]<- MAB_scene$params       # Base ecosim params
+  parlist[[i]]<- Rpath::rsim.sense(MAB_scene, MAB.rpath.params, Vvary = c(-4.5,4.5), Dvary = c(0,0)) # Replace the base params with Ecosense params
+  MABsense$start_state$Biomass <- parlist[[i]]$B_BaseRef # Apply the Ecosense starting biomass
+  parlist[[i]]$BURN_YEARS <- 50         # Set Burn Years to 50
+  MABsense$params <- parlist[[i]] # replace base params with the Ecosense generated params
+  MABtest <- Rpath::rsim.run(MABsense, method="AB") # Run rsim with the generated system
+  failList <- which(is.na(MABtest$end_state$Biomass))
+  #{if (length(failList)>0)
+  #{cat(i,": fail in year ",MABtest$crash_year,": ",MABtest$params$spname[failList],"\n"); kept[i]<-F; flush.console()}
+  #  else 
+  if (length(failList)==0)
+    {cat(i,": success!\n"); kept[i]<-T;  flush.console()}#} # output for the console
+  parlist[[i]]$BURN_YEARS <- 1
+}
+
+KEPT <- which(kept==TRUE); KEPT # the number associated with the kept system
+
+nkept <- length(KEPT); nkept # how many were kept
+1-(nkept/NUM_RUNS) # rejection rate
+
+ecos <- as.list(rep(NA,length(KEPT))) # lists for simulated ecosystems
+k <- 0  # counter for simulated ecosystems
+for (i in KEPT) {
+  MAB_scene$start_state$Biomass <- parlist[[i]]$B_BaseRef # set the starting Biomass to the generated values
+  MABsense <- MAB_scene # set up the scenario object
+  MABsense$params <- parlist[[i]] # set the params in the scenario object equal to the generated params.
+  MABsense$BURN_YEARS <- -1 # no burn-in period
+  k <- k + 1 # set the number for the simulated ecosystem
+  ecos[[k]] <- Rpath::rsim.run(MABsense, method='AB') # run rsim.run on the generated system
+  print(c("Ecosystem no.",k,"out of",nkept)) # progress output to console
+}
+
+relB_ecos <- as.list(rep(NA,length(KEPT))) # list to output relative biomass
+k <- 0
+for (i in 1:nkept) {
+  spname <- colnames(ecos[[i]]$out_Biomass[,2:ncol(ecos[[i]]$out_Biomass)])
+  biomass <- ecos[[i]]$out_Biomass[, spname]
+  n <- ncol(biomass)
+  start.bio <- biomass[1, ] # the drawn starting biomass 
+  start.bio[which(start.bio == 0)] <- 1
+  rel.bio <- matrix(NA, dim(biomass)[1], dim(biomass)[2])
+  for(isp in 1:n) rel.bio[, isp] <- biomass[, isp] / start.bio[isp] # biomass relative to biomass at t=1
+  colnames(rel.bio) <- spname
+  k <- k + 1
+  relB_ecos[[k]] <- rel.bio
+}
+
+this_species <- "SummerFlounder"
+plot_mat <- matrix(nrow=1200, ncol=nkept) # matrix of fluke trajectories from all generated systems
+for (i in 1:nkept) {
+  plot_mat[,i] <- relB_ecos[[i]][,this_species]
+}
+
+plot_col <- viridis::viridis(nkept)
+#layout(matrix(c(1,1,1,1,1,1,2,2), nrow = 1, ncol = 8, byrow = TRUE))
+plot(1:1200, relB_ecos[[1]][,this_species], type='n', xlab="Months",
+     ylab="Relative biomass", ylim=c(min(plot_mat),max(plot_mat)), main=this_species)
+# one line for pollock in each of the generated systems
+for (i in 1:nkept) {
+  lines(1:1200, relB_ecos[[i]][,this_species], lwd=2, col=plot_col[i])
+}
+
+# distribution of fluke relative biomasses
+boxplot(plot_mat[1200,], ylim=c(min(plot_mat),max(plot_mat)), yaxt='n')
+axis(side=2, at=c(seq(0,40,10)), tick=TRUE, labels=F)
+
+ecos_sp <- as.list(rep(NA,length(KEPT))) # lists for simulated ecosystems
+k <- 0  # counter for simulated ecosystems
+for (i in KEPT) {
+  MAB_scene$start_state$Biomass <- parlist[[i]]$B_BaseRef # set the starting Biomass to the generated values
+  MABsense <- MAB_scene # set up the scenario object
+  MABsense <- Rpath::adjust.fishing(MABsense, "ForcedFRate", group=this_species, sim.year=51:100, value=2) # perturb pollock FRate
+  MABsense$params <- parlist[[i]] # set the params in the scenario object equal to the generated params.
+  MABsense$BURN_YEARS <- -1 # no burn-in period
+  k <- k + 1 # set the number for the simulated ecosystem
+  ecos_sp[[k]] <- Rpath::rsim.run(MABsense,method='AB') # run rsim.run on the generated system
+  print(c("Ecosystem no.", k, "out of", nkept)) # progress output to console
+}
+
+relB_ecos_sp <- as.list(rep(NA,length(KEPT)))
+k <- 0
+for (i in 1:nkept) {
+  spname <- colnames(ecos_sp[[i]]$out_Biomass[,2:ncol(ecos_sp[[i]]$out_Biomass)])
+  biomass <- ecos_sp[[i]]$out_Biomass[, spname]
+  n <- ncol(biomass)
+  start.bio <- biomass[600, ] # end of burn-in
+  start.bio[which(start.bio == 0)] <- 1
+  rel.bio <- matrix(NA, dim(biomass)[1], dim(biomass)[2])
+  for(isp in 1:n) rel.bio[, isp] <- biomass[, isp] / start.bio[isp] # biomass relative to the end of burn-in biomass
+  colnames(rel.bio) <- spname
+  k <- k + 1
+  relB_ecos_sp[[k]] <- rel.bio
+}
+
+# zooms in on perturbed portion from year 50 on
+plot_mat_sp <- matrix(nrow=1200, ncol=nkept)
+for (i in 1:nkept) {
+  plot_mat_sp[,i] <- relB_ecos_sp[[i]][,this_species]
+}
+#layout(matrix(c(1,1,1,1,1,1,2,2), nrow = 1, ncol = 8, byrow = TRUE))
+plot(601:1200, relB_ecos_sp[[1]][601:1200,this_species], type='n', xlab="Months",
+     ylab="Relative biomass", ylim=c(min(plot_mat_sp[601:1200,]),max(plot_mat_sp[601:1200,])), main=this_species)
+for (i in 1:nkept) {
+  lines(601:1200, relB_ecos_sp[[i]][601:1200,this_species], lwd=2, col=plot_col[i])
+}
+
+boxplot(plot_mat_sp[1200,], ylim=c(min(plot_mat_sp[601:1200,]),max(plot_mat_sp[601:1200,])))
+
+sp_perturb_out <- matrix(nrow=nkept, ncol=(MAB.rpath$NUM_LIVING+MAB.rpath$NUM_DEAD))
+for(i in 1:nkept){
+  sp_perturb_out[i,] <- relB_ecos_sp[[i]][1200,]
+}
+colnames(sp_perturb_out) <- colnames(relB_ecos_sp[[1]])
+par(mfrow=c(1,1), mar=c(9,3,0.5,0.5))
+boxplot(sp_perturb_out, outline=FALSE, las=2, cex.axis=0.6)
+abline(h=1, lty=2)
+
+```
+
+Ecosense works for a simple perturbation but with this model we need to generate more than 10000 to get 100 that work.
 
 In each of the saved feasible ecosystems (can be done in parallel):
 
