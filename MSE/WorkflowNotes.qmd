@@ -1,0 +1,67 @@
+---
+title: "Simulation Workflow Notes"
+format: html
+editor: visual
+---
+
+## Background
+
+We plan to use the MAB Rpath model to evaluate the effects of changing or suspending the MAFMC risk policy on target species, multispecies fisheries, and the ecosystem.
+
+Target species will include the 11 MAFMC managed species that are modeled in the MAB Rpath model (Summer flounder, scup, black sea bass, bluefish, Atlantic mackerel, butterfish, Illex squid, longfin squid, spiny dogfish, surfclam, and ocean quahog). Tilefish and chub mackerel were not separated from aggregate groups in the original model, so we are unable to include them in this analysis as adding these groups would require much bigger changes to the exising MAB Rpath than were possible in this project.
+
+We will use both the MSE and ecosense capabilities of Rpath.
+
+Scenarios of risk policy suspension will incrementally decrease the proportion of Bmsy where fishing at OFL is allowed. The standard MAFMC risk policy fishes closest to OFL (P\* of 0.49) at 1.5 Bmsy. We will substitute fishing at OFL (P\* of 0.5) at progressively smaller B/Bmsy ratios for each species in turn.
+
+Performance metrics will include target species biomass, catch, and catch variability. We will also save biomass and catch of all other managed species in the ecosystem to calculate indicators of fleet total catch, fleet species diversity, and ecosystem health.
+
+## Approach
+
+The MAB Rpath model [Weisberg et al 2026](https://esajournals.onlinelibrary.wiley.com/doi/10.1002/eap.70303) was updated with revised fisheries data (MRIP recreational landings, commercial landings, menhaden landings) and rebalanced with particular attention to the MAFMC managed species to keep them within the ranges of biomass and productivity estimated by the most recent assessments for each stock. Documentation of model changes are [here](https://sgaichas.github.io/MAB-Rpath/Balancing2026.html).
+
+TODO: Review model pedigree and see if it needs any changes after the update.
+
+The steps required for this analysis include:
+
+1.  Generation of the ensemble of feasible ecosystem models in ecosense.
+
+In each of the saved feasible ecosystems (can be done in parallel):
+
+1.  Simulation of an ecosystem-wide fishing history with sufficient contrast to fit single species "assessments" for each stock. These assessments are required at least once in the run to establish reference points for use in the MAFMC risk policy.
+    - Option 1: Force with fleet effort `ForcedEffort` as done in the testing
+    - Option 2: Force with catch time series `ForcedCatch` for each stock
+    - Option 3: A mix can be done across historical and future forcing: catch, F, or effort based
+2.  Conduct an "assessment" and save the reference points
+    - Integrate the code from pMSE, currently using the simpler version which converges only for summer flounder with the effort scenario
+    - Decide whether to run more assessments during the MSE projection and if so how often
+3.  Run the MSE loop from this baseline with different options
+    - Baseline: follow the MAFMC control rule in each future year. We should force this with the calculated TAC because the effort driven fishery does not capture the TAC for most species. Save baseline performance metrics to calculate relative differences for all suspension scenarios
+    - For each MAFMC species in turn, suspend the risk policy (fish at OFL) above a threshold B/Bmsy ratio. Hold all fleets (all other stocks) at baseline effort, forcing the single species TAC associated with OFL. Run this for 30 up to 50 years. Suggested range of B/Bmsy for risk policy suspension:
+      - 1.5 (close to status quo)
+      - 1.4
+      - 1.3
+      - 1.2
+      - 1.1
+      - 1.0
+      - 0.9
+      - 0.8
+      - 0.7
+      - 0.6
+      - 0.5 (below here we are overfished, continue down?)
+    - Output for all species
+      - Catch time series by fleet
+      - Biomass time series
+      - Calculate:
+        - short term (first 5 years) and long term (last 10 years) average catch and biomass,
+        - number of (consecutive?) years above/below B reference points
+        - total catch and species catch diversity by fleet
+
+Optional additions (would be good to do at least one of these because fishing alone does not drive dynamics of many stocks)
+
+1.  Simulation of time varying stock-specific productivity. Might be good for historical assessment but needs decisions for projections
+    - Option 1: Use recruitment forcing `ForcedRecs` with random pattern
+    - Option 2: Use recruitment forcing `ForcedRecs` with assessment pattern (best if forced with catch?)
+2.  Simulation of time varying ecosystem productivity. `ForcedBio` for primary producers or zooplankton.
+    - Option 1: Use PP time series for MAB, but it is short and has no trend so can also just add noise
+    - Option 2: Use zooplankton and benthos drivers from MAB VAST indices
